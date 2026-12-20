@@ -52,12 +52,7 @@ test("strict argv and native-only host guidance", async (t) => {
   await assert.rejects(run(["install", "--plugin", PLUGIN, "--host", "codex", "--scope", "project", "--project", ctx.project], ctx), /requires --mode/);
   await assert.rejects(run([...base("install", "codex", "project", ["--mode", "companion", "--project", ctx.project]), "--unknown"], ctx), /unknown argument/);
   await assert.rejects(run(base("install", "claude-code", "project", ["--project", ctx.project]), ctx), /claude plugin marketplace add/i);
-  await assert.rejects(run(base("install", "gemini-cli", "user"), ctx), (error) => {
-    assert.match(error.message, /npm run build -- --plugin senior-engineering-workflow --host gemini-cli/u);
-    assert.match(error.message, /gemini extensions install \.\/dist\/gemini-cli\/senior-engineering-workflow/u);
-    assert.doesNotMatch(error.message, /npx @oovz\/sew/u);
-    return true;
-  });
+  await assert.rejects(run(base("install", "gemini-cli", "user"), ctx), /unsupported host gemini-cli/u);
   await assert.rejects(run(base("install", "oh-my-pi", "project", ["--project", ctx.project]), ctx), /omp plugin marketplace add/i);
   await assert.rejects(run(baseFor("tauri-v2-desktop", "install", "devin", "user"), ctx), /devin plugins install --local \.\/adapters\/devin\/tauri-v2-desktop/u);
 
@@ -82,7 +77,7 @@ test("Codex standalone and companion use exact project paths", async (t) => {
   await run(base("install", "codex", "project", ["--mode", "standalone", "--project", ctx.project]), ctx);
   const skill = path.join(ctx.project, ".agents", "skills", PLUGIN, "SKILL.md");
   const agent = path.join(ctx.project, ".codex", "agents", `${PLUGIN}-researcher.toml`);
-  assert.match(await readFile(skill, "utf8"), /Senior Engineering Workflow/);
+  assert.deepEqual(await readFile(skill), await readFile(path.join(ROOT, "skills", PLUGIN, "SKILL.md")));
   assert.doesNotMatch(await readFile(agent, "utf8"), /sandbox_mode/);
   await run(base("uninstall", "codex", "project", ["--mode", "standalone", "--project", ctx.project]), ctx);
   await assert.rejects(readFile(skill), /ENOENT/);
@@ -124,7 +119,7 @@ test("Codex standalone dry-run lists skill-only files and license", async (t) =>
   await assert.rejects(lstat(path.join(ctx.project, ".agents")), /ENOENT/);
 });
 
-test("Browser Extension Debugger rejects Codex standalone due to native host files and directs Gemini CLI to build adapter", async (t) => {
+test("Browser Extension Debugger rejects Codex standalone due to native host files", async (t) => {
   const ctx = await fixture(t);
   const env = { ...process.env, HOME: ctx.home, USERPROFILE: ctx.home, XDG_STATE_HOME: path.join(ctx.home, ".state") };
   await assert.rejects(
@@ -133,13 +128,6 @@ test("Browser Extension Debugger rejects Codex standalone due to native host fil
       { root: ROOT, env, cwd: ctx.project, stdout: { write() {} } }
     ),
     /Codex standalone cannot install native host files \(codex-mcp\)/
-  );
-  await assert.rejects(
-    runInstaller(
-      ["install", "--plugin", "browser-extension-debugger", "--host", "gemini-cli", "--scope", "user", "--dry-run"],
-      { root: ROOT, env, cwd: ctx.project, stdout: { write() {} } }
-    ),
-    /npm run build -- --plugin browser-extension-debugger --host gemini-cli/
   );
 });
 

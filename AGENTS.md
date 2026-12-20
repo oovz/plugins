@@ -106,7 +106,7 @@ Report exact checks and observed results. Distinguish pre-existing/environmental
 
 Before distributing changed content, bump each affected plugin version, update displayed versions, and regenerate its projections. Shared skills affect every plugin that bundles them. Keep the SEW plugin and `tools/sew/package.json` versions equal, including the lockfile; the root tooling version is independent.
 
-Plugin/skill updates use committed adapters and native bundles. Gemini requires its extension manifest at the installed archive or repository root.
+Plugin/skill updates use committed adapters and native bundles. Grok Build's Agents Window uses the Cursor adapter and marketplace. Keep the canonical `cursor` ID for existing paths and installation records.
 
 ### Release tags
 

@@ -13,14 +13,18 @@ async function exists(file) {
   catch (error) { if (error?.code === "ENOENT") return false; throw error; }
 }
 
-test("generic marketplace installer still writes a Cursor plugin skill independently", async (t) => {
+test("Grok Build and Cursor share the installed project skill and its ownership record", async (t) => {
   const project = await mkdtemp(path.join(os.tmpdir(), "cursor-marketplace-installer-"));
   t.after(() => rm(project, { recursive: true, force: true }));
-  await runInstaller([
-    "install", "--plugin", "tauri-v2-desktop", "--host", "cursor", "--scope", "project", "--project", project,
+  const run = (operation, host) => runInstaller([
+    operation, "--plugin", "tauri-v2-desktop", "--host", host, "--scope", "project", "--project", project,
   ], { root: ROOT, env: { HOME: path.join(project, "home"), XDG_STATE_HOME: path.join(project, "state") }, cwd: project, stdout: { write() {} } });
-  assert.equal(await exists(path.join(project, ".cursor", "skills", "tauri-v2-desktop", "SKILL.md")), true);
+  const skill = path.join(project, ".cursor", "skills", "tauri-v2-desktop", "SKILL.md");
+  await run("install", "grok-build");
+  assert.equal(await exists(skill), true);
   assert.equal(await exists(path.join(project, ".cursor", ".cursor-plugin", "plugin.json")), false);
+  await run("uninstall", "cursor");
+  assert.equal(await exists(skill), false);
 });
 
 test("Cursor direct install rejects command-bearing plugins before writing files or ownership state", async (t) => {

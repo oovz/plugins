@@ -131,7 +131,6 @@ export function readRoleConfiguration(host, content, expectedRole) {
   if (requireText(host, "name", name) !== agentName) {
     throw new CliError(`${host} agent name must identify the expected role ${agentName}.`);
   }
-  if (host === "gemini-cli" && value.kind !== "local") throw new CliError("Gemini CLI custom agents must declare kind: local.");
   if (host === "antigravity" && (value.mainAgent !== false || value.subagent !== true || value.commandExecutionPolicy !== "sandbox" || !Array.isArray(value.tools) || value.tools.some((tool) => typeof tool !== "string"))) {
     throw new CliError("Antigravity custom subagents must declare subagent metadata, sandbox policy, and a string tools list.");
   }
@@ -174,7 +173,7 @@ export function applyRoleOverride(host, content, override) {
   }
   if (override.reset) {
     delete value.model;
-    if (["gemini-cli", "antigravity"].includes(host)) value.model = "inherit";
+    if (host === "antigravity") value.model = "inherit";
   }
   else if ((host === "oh-my-pi" || host === "devin") && model === "inherit") delete value.model;
   else if (model !== undefined) value.model = model;

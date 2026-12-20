@@ -16,7 +16,6 @@ const CONFIG_SOURCES = Object.freeze({
   codex: { projection: "codex", prefix: "companion/agents/", extension: ".toml" },
   opencode: { projection: "opencode", prefix: ".opencode/agents/", extension: ".md" },
   cursor: { projection: "cursor", prefix: "agents/", extension: ".md" },
-  "gemini-cli": { projection: "gemini-cli", prefix: "agents/", extension: ".md" },
   antigravity: { projection: "antigravity", prefix: "agents/", extension: ".md" },
   "oh-my-pi": { projection: "oh-my-pi", prefix: "agents/", extension: ".md" },
   devin: { projection: "devin", prefix: "agents/", extension: ".md", namespaceFrontmatter: true },

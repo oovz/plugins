@@ -145,44 +145,6 @@ function renderCodex(plugin) {
   return [...artifacts, ...hostFiles(plugin, "codex")];
 }
 
-const GEMINI_READ_TOOLS = ["read_file", "read_many_files", "grep_search", "glob", "list_directory"];
-function geminiTools(agent) {
-  const result = [...GEMINI_READ_TOOLS];
-  if (agent.workspace === "workspace-write") result.push("replace", "write_file");
-  if (agent.shell) result.push("run_shell_command");
-  if (agent.external) result.push("google_web_search", "web_fetch");
-  if (agent.question) result.push("ask_user");
-  return result;
-}
-
-function renderGemini(plugin) {
-  const recursive = plugin.agents.find((agent) => agent.delegates);
-  if (recursive) throw new Error(`${plugin.manifest.id} cannot enable Gemini CLI for recursively delegating agent ${recursive.id}`);
-  const artifacts = [
-    {
-      path: "gemini-extension.json",
-      content: json({ name: plugin.manifest.id, version: plugin.manifest.version, description: plugin.manifest.description })
-    },
-    ...skills(plugin)
-  ];
-  for (const agent of plugin.agents) {
-    const flatId = flatAgentId(plugin.manifest.id, agent.id);
-    const frontmatter = { name: flatId, description: agent.description, kind: "local", model: "inherit" };
-    if (!inheritsPermissions(agent)) frontmatter.tools = geminiTools(agent);
-    artifacts.push({
-      path: `agents/${flatId}.md`,
-      content: markdown(frontmatter, leafGuard(agent))
-    });
-  }
-  for (const command of plugin.commands.filter((item) => item.hosts.includes("gemini-cli"))) {
-    artifacts.push({
-      path: `commands/${flatAgentId(plugin.manifest.id, command.id)}.toml`,
-      content: stringifyToml({ description: command.id, prompt: command.source.toString("utf8") })
-    });
-  }
-  return [...artifacts, ...hostFiles(plugin, "gemini-cli")];
-}
-
 const ANTIGRAVITY_READ_TOOLS = ["view_file", "list_dir", "find_by_name", "grep_search"];
 function antigravityTools(agent) {
   const result = [...ANTIGRAVITY_READ_TOOLS];
@@ -292,7 +254,7 @@ export function cursorPluginManifest(plugin, repository = plugin.marketplace?.re
 
 function renderCursor(plugin) {
   const explicit = plugin.agents.find((agent) => !inheritsPermissions(agent));
-  if (explicit) throw new Error(`${plugin.manifest.id} cannot enable Cursor for explicit-permission agent ${explicit.id}; the Cursor adapter currently supports permission-inheriting roles only`);
+  if (explicit) throw new Error(`${plugin.manifest.id} cannot enable Grok Build (Agents Window) / Cursor for explicit-permission agent ${explicit.id}. The adapter supports permission-inheriting roles only.`);
   const artifacts = [
     {
       path: ".cursor-plugin/plugin.json",
@@ -348,7 +310,6 @@ function renderDevin(plugin) {
 export const HOSTS = Object.freeze({
   "claude-code": { manifestKey: "claude-code", render: renderClaude },
   codex: { manifestKey: "codex", render: renderCodex },
-  "gemini-cli": { manifestKey: "gemini-cli", render: renderGemini },
   antigravity: { manifestKey: "antigravity", render: renderAntigravity },
   "oh-my-pi": { manifestKey: "oh-my-pi", render: renderOhMyPi },
   cursor: { manifestKey: "cursor", render: renderCursor },
@@ -358,9 +319,10 @@ export const HOSTS = Object.freeze({
 });
 
 export function resolveHost(host) {
-  const entry = HOSTS[host];
-  if (!entry) throw new Error(`unsupported host ${host}; expected one of ${Object.keys(HOSTS).join(", ")}`);
-  return { id: host, ...entry };
+  // Grok Build's Agents Window shares Cursor's plugin layout and installation ownership.
+  const id = host === "grok-build" ? "cursor" : host;
+  if (!Object.hasOwn(HOSTS, id)) throw new Error(`unsupported host ${host}. Choose one of ${Object.keys(HOSTS).join(", ")}, grok-build.`);
+  return { id, ...HOSTS[id] };
 }
 
 export function supportsHost(plugin, host) {

@@ -85,9 +85,6 @@
         "Write"
       ]
     },
-    "gemini-cli": {
-      "enabled": true
-    },
     "antigravity": {
       "enabled": true
     },

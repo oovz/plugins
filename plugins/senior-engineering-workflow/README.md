@@ -17,8 +17,7 @@ The CLI no longer manages `senior-engineering-workflow-worker.md` (or `.toml` on
 | Claude Code | Three plugin-scoped agents; the SEW CLI also installs standalone files under documented user/project agent directories. |
 | Codex | Three companion TOML agent roles; the SEW CLI writes those files directly. |
 | OpenCode | Three Markdown subagents. |
-| Cursor | Three Markdown subagents; the marketplace plugin minimum remains Cursor 2.5. |
-| Gemini CLI | Three custom subagents; the CLI's custom-home root is honored by SEW. |
+| Grok Build (formerly Cursor) | The desktop Agents Window and the legacy Cursor CLI share the `cursor` adapter. For `cursor-agent`, use project scope under `.cursor/agents/`. |
 | Antigravity CLI | Three custom subagents with a role-specific tool allowlist and sandbox command-execution policy. |
 | Oh My Pi | Three task-agent definitions. |
 | Devin CLI and Devin Desktop | Three plugin-scoped subagents for Devin Local. The SEW CLI can also install standalone roles with `--host devin`. |
@@ -31,7 +30,7 @@ The CLI writes only the three role files for the selected host and scope. Repeat
 
 ```text
 npx @oovz/sew install --host codex --scope user
-npx @oovz/sew install --host gemini-cli --scope project --project /absolute/path/to/project
+npx @oovz/sew install --host grok-build --scope project --project /absolute/path/to/project
 ```
 
 For native plugin and skill installation, follow the [per-host installation routes](../../README.md#install-plugins-and-skills).

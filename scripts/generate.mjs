@@ -12,6 +12,7 @@ const USAGE = `Usage:
   node scripts/generate.mjs <generate|build|check> (--all | --plugin <id>) [--host <host>]
 
 Hosts: ${Object.keys(HOSTS).join(", ")}
+Use grok-build for Grok Build (Agents Window). It shares the cursor projection.
 Each host has one projection.
 
 generate  refresh checked-in adapters and host marketplace/plugin manifests

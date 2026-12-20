@@ -21,8 +21,9 @@ Options:
   --force                          Replace conflicting unowned files; never modified owned files
   --help                           Show this help
 
-Direct install hosts: codex, opencode, cursor, antigravity (CLI agy), portable-agent-skills.
-Use native installation for Claude Code, Devin, Gemini CLI, and Oh My Pi.`;
+Direct install hosts: codex, opencode, grok-build, cursor, antigravity (CLI agy), portable-agent-skills.
+Grok Build (Agents Window) and Cursor share the same installation. Use grok-build or cursor.
+Use native installation for Claude Code, Devin, and Oh My Pi.`;
 
 function parseArgs(argv) {
   if (argv.includes("--help") || argv.includes("-h")) return { help: true };
@@ -166,9 +167,6 @@ export function resolveInstallPlan(plugin, args, env = process.env, cwd = proces
   if (args.host === "claude-code") {
     throw new Error(`Claude Code manages its plugin cache. Run "claude plugin marketplace add ${plugin.marketplace.repository}" then "claude plugin install ${plugin.manifest.id}@${plugin.marketplace.id}".`);
   }
-  if (args.host === "gemini-cli") {
-    throw new Error(`Gemini CLI installation for "${plugin.manifest.displayName}" requires building the adapter. Run "npm run build -- --plugin ${plugin.manifest.id} --host gemini-cli" then "gemini extensions install ./dist/gemini-cli/${plugin.manifest.id}".`);
-  }
   if (args.host === "devin") {
     throw new Error(`Devin manages its plugin installs. From this checkout, run "devin plugins install --local ./adapters/devin/${plugin.manifest.id}". For the Desktop install, see README.md.`);
   }
@@ -205,7 +203,7 @@ export function resolveInstallPlan(plugin, args, env = process.env, cwd = proces
     files.push(...mapArtifacts(rendered.artifacts, (relative) => relative.startsWith(".opencode/"), (relative) => args.scope === "project" ? path.join(project, relative) : path.join(configRoot, relative.slice(".opencode/".length))));
   } else if (args.host === "cursor") {
     if (rendered.artifacts.some((artifact) => artifact.path.startsWith("commands/"))) {
-      throw new Error(`Cursor direct installation cannot install commands for "${plugin.manifest.displayName}". Install the complete native Cursor plugin through its marketplace.`);
+      throw new Error(`Grok Build (Agents Window) / Cursor direct installation cannot install commands for "${plugin.manifest.displayName}". Install the complete native plugin through its marketplace.`);
     }
     const configRoot = args.scope === "project" ? path.join(project, ".cursor") : path.join(home, ".cursor");
     files.push(...mapArtifacts(rendered.artifacts, (relative) => relative.startsWith("skills/") || relative.startsWith("agents/"), (relative) => path.join(configRoot, relative)));

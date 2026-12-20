@@ -50,14 +50,17 @@ codex plugin marketplace add .
 
 Restart the desktop app, open the Plugins Directory, and install the plugin from `otto-plugins`. Start a new chat to use it.
 
-### Cursor
+### Grok Build (formerly Cursor)
 
-On Teams or Enterprise with Cursor 2.5 or later, import `https://github.com/oovz/plugins` as a team marketplace, then install the plugin from **Customize**. [Cursor team marketplace setup](https://cursor.com/docs/plugins#add-a-team-marketplace)
+The catalog targets Grok Build desktop and Cursor 2.5 or later. [Team marketplaces](https://docs.grok.com/build/agents-window/plugins#add-a-team-marketplace) require Teams or Enterprise. On Enterprise, an administrator must import the repository.
 
-To install skills and agents directly into a project, run the local installer.
+1. In **Dashboard → Plugins & MCPs → Team marketplaces**, choose **New marketplace → Import from a repository** and enter `https://github.com/oovz/plugins`.
+2. Review the plugins, set access, and save. Team members can then install a plugin from **Customize** in the Agents Window.
+
+For a direct project installation, use the local installer. The `grok-build` and `cursor` host names share one installation record. Use project scope for the legacy [Cursor CLI](https://docs.grok.com/build/agents-window/subagents) (`cursor-agent`), which loads custom agents from the project's `.cursor/agents/`.
 
 ```sh
-node scripts/install.mjs install --plugin PLUGIN_ID --host cursor --scope project --project /absolute/path/to/project
+node scripts/install.mjs install --plugin PLUGIN_ID --host grok-build --scope project --project /absolute/path/to/project
 ```
 
 ### Devin Desktop
@@ -85,15 +88,6 @@ node scripts/install.mjs install --plugin PLUGIN_ID --host opencode --scope proj
 ```
 
 For a user-wide installation, use `--scope user` and omit `--project`.
-
-### Gemini CLI
-
-Build and install the extension, then restart Gemini CLI.
-
-```sh
-npm run build -- --plugin PLUGIN_ID --host gemini-cli
-gemini extensions install ./dist/gemini-cli/PLUGIN_ID
-```
 
 ### Antigravity CLI
 

@@ -8,7 +8,6 @@ export const HOST_CONFIG = Object.freeze({
   codex: { directory: ".codex/agents", extension: ".toml", userRoot: ({ home, env }) => path.resolve(env.CODEX_HOME || path.join(home, ".codex")) },
   opencode: { directory: ".opencode/agents", extension: ".md", userRoot: ({ home, env }) => path.resolve(env.OPENCODE_CONFIG_DIR || path.join(env.XDG_CONFIG_HOME || path.join(home, ".config"), "opencode")) },
   cursor: { directory: ".cursor/agents", extension: ".md", userRoot: ({ home }) => path.join(home, ".cursor") },
-  "gemini-cli": { directory: ".gemini/agents", extension: ".md", userRoot: ({ home, env }) => path.join(path.resolve(env.GEMINI_CLI_HOME || home), ".gemini") },
   antigravity: { directory: ".agents/agents", extension: ".md", userRoot: ({ home }) => path.join(home, ".gemini", "config") },
   "oh-my-pi": { directory: ".omp/agents", extension: ".md", userRoot: ompAgentDir },
   devin: {
@@ -52,7 +51,8 @@ export function normalizeHome(env = process.env, platform = process.platform) {
 }
 
 export function normalizeHost(host) {
-  if (!Object.hasOwn(HOST_CONFIG, host)) throw new CliError(`--host must be one of: ${Object.keys(HOST_CONFIG).join(", ")}`);
+  if (host === "grok-build") return "cursor";
+  if (!Object.hasOwn(HOST_CONFIG, host)) throw new CliError(`--host must be one of: ${Object.keys(HOST_CONFIG).join(", ")}, grok-build (alias for cursor)`);
   return host;
 }
 

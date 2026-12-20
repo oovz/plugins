@@ -69,7 +69,7 @@ Include a `LICENSE` file for the plugin and a license for each bundled skill.
           "policy": "inherit"
         },
         "steps": null,
-        "permissionPolicy": "explicit"
+        "permissionPolicy": "inherit"
       }
     ],
     "commands": []
@@ -80,7 +80,7 @@ Include a `LICENSE` file for the plugin and a license for each bundled skill.
       "enabled": true,
       "capabilities": ["Read", "Write"]
     },
-    "gemini-cli": { "enabled": true },
+    "cursor": { "enabled": true },
     "antigravity": { "enabled": true },
     "oh-my-pi": { "enabled": true },
     "opencode": { "enabled": true },
@@ -154,14 +154,13 @@ dist/claude-code/<plugin-id>/
 dist/codex/<plugin-id>/
 dist/cursor/<plugin-id>/
 dist/devin/<plugin-id>/
-dist/gemini-cli/<plugin-id>/
 dist/antigravity/<plugin-id>/
 dist/oh-my-pi/<plugin-id>/
 dist/opencode/<plugin-id>/
 dist/portable-agent-skills/<plugin-id>/
 ```
 
-Cursor may be enabled for plugins whose agents use `permissionPolicy: inherit`; its renderer refuses explicit-permission agents because Cursor has no equivalent cross-host permission mapping.
+Grok Build's Agents Window (formerly Cursor) uses the `cursor` manifest key and adapter. The CLI accepts `--host grok-build` as an alias. Enable this host only for skills and agents using inherited permissions. The renderer cannot map explicit role permissions to this host.
 
 Enable `hosts.devin` with `{ "enabled": true }` to build a native package for Devin CLI and Devin Desktop (Devin Local). Agents must use `permissionPolicy: inherit` and `delegates: false`. To try a generated adapter from this checkout, run `devin plugins install --local ./adapters/devin/PLUGIN_ID`. [Devin plugin format](https://docs.devin.ai/cli/extensibility/plugins/overview#manifest)
 

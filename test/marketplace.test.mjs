@@ -7,7 +7,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { runGenerator } from "../scripts/generate.mjs";
 import { discoverMarketplace, inspectPlugin, parseFrontmatter } from "../scripts/lib/marketplace.mjs";
-import { codexPluginManifest, renderHost } from "../scripts/lib/hosts.mjs";
+import { allHostTargets, codexPluginManifest, renderHost } from "../scripts/lib/hosts.mjs";
 import { assertKnownOhMyPiTools, validateRepository } from "../scripts/validate.mjs";
 import { createFixtureMarketplace, execFileAsync, readJson } from "./helpers.mjs";
 
@@ -141,7 +141,7 @@ test("Codex capability metadata is explicit, scoped, and single-line", async (t)
 test("validator CLI executes its platform-safe main entry point", async () => {
   const result = await execFileAsync(process.execPath, [path.join(ROOT, "scripts", "validate.mjs")], { cwd: ROOT });
   const marketplace = await readJson(path.join(ROOT, "marketplace.json"));
-  assert.match(result.stdout, new RegExp(`validated ${marketplace.plugins.length} plugins and ${marketplace.skills.length} skills across 9 host targets`));
+  assert.match(result.stdout, new RegExp(`validated ${marketplace.plugins.length} plugins and ${marketplace.skills.length} skills across ${allHostTargets().length} host targets`));
 });
 
 test("two explicitly cataloged plugins build independently and deterministically", async (t) => {
@@ -159,8 +159,8 @@ test("two explicitly cataloged plugins build independently and deterministically
   assert.deepEqual(codexPluginManifest(alpha).interface.capabilities, declaredCapabilities);
 
   await runGenerator(["build", "--all"], { root, stdout: silent });
-  const alphaManifest = await readJson(path.join(root, "dist", "gemini-cli", "alpha-plugin", "gemini-extension.json"));
-  const betaManifest = await readJson(path.join(root, "dist", "gemini-cli", "beta-plugin", "gemini-extension.json"));
+  const alphaManifest = await readJson(path.join(root, "dist", "claude-code", "alpha-plugin", ".claude-plugin", "plugin.json"));
+  const betaManifest = await readJson(path.join(root, "dist", "claude-code", "beta-plugin", ".claude-plugin", "plugin.json"));
   assert.equal(alphaManifest.version, "1.2.3");
   assert.equal(betaManifest.version, "9.8.7");
   assert.ok(await readFile(path.join(root, "dist", "codex", "alpha-plugin", "companion", "agents", "alpha-plugin-builder.toml")));
@@ -244,7 +244,11 @@ test("Devin bundles reject agents whose declared permissions or delegation the a
   agent.permissionPolicy = "inherit";
   agent.delegates = true;
   await writeFile(file, JSON.stringify(manifest));
-  await assert.rejects(runGenerator(args, { root, stdout: silent }), /recursively delegating agent worker/);
+  for (const operation of ["generate", "build", "check"]) {
+    await assert.rejects(runGenerator([operation, "--all"], { root, stdout: silent }), /recursively delegating agent worker/);
+  }
+  await assert.rejects(lstat(path.join(root, "adapters")), /ENOENT/);
+  await assert.rejects(lstat(path.join(root, "dist")), /ENOENT/);
 });
 
 test("Codex native host files use recognized manifest components", async (t) => {
@@ -347,10 +351,10 @@ test("hostFiles are copied only into their declared host bundle", async (t) => {
   await createFixtureMarketplace(root, [{
     id: "asset-plugin",
     version: "1.0.0",
-    options: { hostFile: { path: "host/policy.toml", hosts: ["gemini-cli"], destination: "policies/policy.toml", content: "enabled = true\n" } }
+    options: { hostFile: { path: "host/policy.toml", hosts: ["antigravity"], destination: "policies/policy.toml", content: "enabled = true\n" } }
   }]);
   await runGenerator(["build", "--all"], { root, stdout: silent });
-  assert.equal(await readFile(path.join(root, "dist", "gemini-cli", "asset-plugin", "policies", "policy.toml"), "utf8"), "enabled = true\n");
+  assert.equal(await readFile(path.join(root, "dist", "antigravity", "asset-plugin", "policies", "policy.toml"), "utf8"), "enabled = true\n");
   await assert.rejects(readFile(path.join(root, "dist", "codex", "asset-plugin", "policies", "policy.toml")), /ENOENT/);
 });
 
@@ -363,8 +367,8 @@ test("supplemental host files do not make an otherwise empty projection function
     options: {
       includeSkill: false,
       includeAgent: false,
-      hosts: { "gemini-cli": { enabled: true } },
-      hostFile: { path: "host/policy.toml", hosts: ["gemini-cli"], destination: "policies/policy.toml", content: "enabled = true\n" }
+      hosts: { antigravity: { enabled: true } },
+      hostFile: { path: "host/policy.toml", hosts: ["antigravity"], destination: "policies/policy.toml", content: "enabled = true\n" }
     }
   }]);
   await assert.rejects(validateRepository(root), /without a functional host component/);
@@ -416,25 +420,6 @@ test("generate, build, and check reject schema-invalid marketplace and plugin ma
     await assert.rejects(lstat(path.join(root, "adapters")), /ENOENT/);
     await assert.rejects(lstat(path.join(root, "dist")), /ENOENT/);
   }
-});
-
-test("generate, build, and check reject schema-valid host capability mismatches", async (t) => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "oovz-invalid-host-capability-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
-  await createFixtureMarketplace(root, [{
-    id: "recursive-plugin",
-    version: "1.0.0",
-    options: { delegates: true }
-  }]);
-
-  for (const operation of ["generate", "build", "check"]) {
-    await assert.rejects(
-      runGenerator([operation, "--all"], { root, stdout: silent }),
-      /cannot enable Gemini CLI for recursively delegating agent/
-    );
-  }
-  await assert.rejects(lstat(path.join(root, "adapters")), /ENOENT/);
-  await assert.rejects(lstat(path.join(root, "dist")), /ENOENT/);
 });
 
 test("strict SemVer 2 validation rejects malformed prerelease identifiers", async (t) => {
@@ -532,12 +517,12 @@ test("plugin-scoped regeneration removes outputs for a newly disabled host", asy
   await runGenerator(["build", "--all"], { root, stdout: silent });
   const manifestFile = path.join(root, "plugins", "toggle-plugin", "manifest.json");
   const manifest = await readJson(manifestFile);
-  manifest.hosts["gemini-cli"].enabled = false;
+  manifest.hosts.antigravity.enabled = false;
   await writeFile(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
   await runGenerator(["generate", "--plugin", "toggle-plugin"], { root, stdout: silent });
   await runGenerator(["build", "--plugin", "toggle-plugin"], { root, stdout: silent });
-  await assert.rejects(readFile(path.join(root, "adapters", "gemini-cli", "toggle-plugin", "gemini-extension.json")), /ENOENT/);
-  await assert.rejects(readFile(path.join(root, "dist", "gemini-cli", "toggle-plugin", "gemini-extension.json")), /ENOENT/);
+  await assert.rejects(readFile(path.join(root, "adapters", "antigravity", "toggle-plugin", "plugin.json")), /ENOENT/);
+  await assert.rejects(readFile(path.join(root, "dist", "antigravity", "toggle-plugin", "plugin.json")), /ENOENT/);
 });
 
 test("generic delegating/question-capable plugin renders its capabilities", async (t) => {
@@ -579,7 +564,6 @@ test("permission-inheriting agents add no host-level restrictions", async (t) =>
       hosts: {
         "claude-code": { enabled: true },
         codex: { enabled: true },
-        "gemini-cli": { enabled: true },
         antigravity: { enabled: true },
         "oh-my-pi": { enabled: true },
         opencode: { enabled: true },
@@ -604,10 +588,6 @@ test("permission-inheriting agents add no host-level restrictions", async (t) =>
   const opencode = renderHost(plugin, "opencode").artifacts
     .find((item) => item.path.endsWith("inherit-plugin-worker.md")).content.toString("utf8");
   assert.doesNotMatch(opencode, /^permission:/mu);
-
-  const gemini = renderHost(plugin, "gemini-cli").artifacts
-    .find((item) => item.path.endsWith("inherit-plugin-worker.md")).content.toString("utf8");
-  assert.doesNotMatch(gemini, /^tools:/mu);
 
   const antigravity = renderHost(plugin, "antigravity").artifacts;
   const antigravityAgent = antigravity.find((item) => item.path.endsWith("inherit-plugin-worker.md")).content.toString("utf8");
@@ -655,14 +635,13 @@ test("Oh My Pi explicit agents use documented tool names", async (t) => {
 test("commands receive collision-safe flat IDs outside scoped Claude bundles", async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), "oovz-command-namespace-"));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const command = { id: "review", path: "commands/review.md", hosts: ["claude-code", "cursor", "gemini-cli", "opencode"] };
+  const command = { id: "review", path: "commands/review.md", hosts: ["claude-code", "cursor", "opencode"] };
   const options = {
     command,
     permissionPolicy: "inherit",
     hosts: {
       "claude-code": { enabled: true },
       cursor: { enabled: true },
-      "gemini-cli": { enabled: true },
       opencode: { enabled: true }
     }
   };
@@ -672,7 +651,6 @@ test("commands receive collision-safe flat IDs outside scoped Claude bundles", a
   ]);
   await runGenerator(["build", "--all"], { root, stdout: silent });
   for (const id of ["first-plugin", "second-plugin"]) {
-    assert.ok(await readFile(path.join(root, "dist", "gemini-cli", id, "commands", `${id}-review.toml`)));
     assert.ok(await readFile(path.join(root, "dist", "opencode", id, ".opencode", "commands", `${id}-review.md`)));
     assert.ok(await readFile(path.join(root, "dist", "cursor", id, "commands", `${id}-review.md`)));
     assert.ok(await readFile(path.join(root, "dist", "claude-code", id, "commands", "review.md")));

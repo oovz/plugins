@@ -13,7 +13,7 @@ import { SEW_CLI_TAG_PREFIX } from "./lib/sew-release-metadata.mjs";
 
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const CONFIG_HOSTS = ["claude-code", "codex", "opencode", "cursor", "gemini-cli", "antigravity", "oh-my-pi", "devin"];
+const CONFIG_HOSTS = ["claude-code", "codex", "opencode", "cursor", "antigravity", "oh-my-pi", "devin"];
 const CONFIG_FILES = Object.fromEntries(CONFIG_HOSTS.map((host) => [host, ["researcher", "engineer", "verifier"].map((role) => `agents/senior-engineering-workflow-${role}.${host === "codex" ? "toml" : "md"}`)]));
 
 function roleDigest(hostFiles) {

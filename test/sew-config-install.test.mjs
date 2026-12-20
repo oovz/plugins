@@ -18,7 +18,6 @@ const hostRoles = {
   codex: true,
   opencode: true,
   cursor: true,
-  "gemini-cli": true,
   antigravity: true,
   "oh-my-pi": true,
   devin: true,
@@ -68,6 +67,7 @@ test("published configuration payload contains only usable host agent definition
   t.after(() => rm(scratch, { recursive: true, force: true }));
   const built = await buildSewPackage({ output: path.join(scratch, "package") });
   const payloadRoot = path.join(built.output, "payloads", "config");
+  assert.deepEqual((await readdir(payloadRoot)).sort(), Object.keys(hostRoles).sort());
 
   for (const host of Object.keys(hostRoles)) {
     const files = await tree(path.join(payloadRoot, host));
@@ -79,12 +79,6 @@ test("published configuration payload contains only usable host agent definition
   assert.ok(packageFiles.includes("payloads/manifest.json"));
   assert.ok(packageFiles.every((file) => !/(?:^|\/)(?:skills|\.claude-plugin|\.codex-plugin|\.mcp\.json)(?:\/|$)/u.test(file)), "configuration package must not ship plugin, skill, or MCP payloads");
   assert.ok(packageFiles.every((file) => !/marketplace/i.test(file)), "configuration package must not ship marketplace records");
-});
-
-test("Gemini CLI custom home is the parent of its .gemini directory", async () => {
-  const { internals } = await import(`${pathToFileURL(path.join(PACKAGE_ROOT, "lib", "sew.mjs")).href}?gemini-home=${Date.now()}`);
-  const customHome = path.join(os.tmpdir(), "workspace home ü");
-  assert.equal(internals.roleAgentRoot("gemini-cli", "user", process.cwd(), { GEMINI_CLI_HOME: customHome }), path.join(customHome, ".gemini", "agents"));
 });
 
 test("Claude Code honors CLAUDE_CONFIG_DIR for user files and keeps project scope fixed", async () => {
@@ -203,12 +197,12 @@ test("repeat install is idempotent and force replaces only the three selected ro
 test("install dry-run reports the three roles without creating the host directory", async () => {
   const { main } = await import(`${pathToFileURL(path.join(PACKAGE_ROOT, "lib", "sew.mjs")).href}?dry-run=${Date.now()}`);
   const project = await temp("sew-install-dry-run-");
-  const root = path.join(project, ".gemini", "agents");
+  const root = path.join(project, ".agents", "agents");
   let output = "";
   const stdoutWrite = process.stdout.write;
   process.stdout.write = (chunk) => { output += String(chunk); return true; };
   try {
-    const code = await main(["install", "--host", "gemini-cli", "--scope", "project", "--project", project, "--dry-run", "--json"]);
+    const code = await main(["install", "--host", "antigravity", "--scope", "project", "--project", project, "--dry-run", "--json"]);
     assert.equal(code, 0);
     await assert.rejects(access(root), /ENOENT/u);
   } finally {
@@ -274,7 +268,7 @@ test("role model and native reasoning overrides validate and write without disco
       const reset = await main(["models", "configure", "--host", host, "--scope", "project", "--project", project, "--role", "engineer", "--reset"]);
       assert.equal(reset, 0, `${host} model reset`);
       const restored = parseRole(host, await readFile(file, "utf8"));
-      assert.equal(restored.model, ["gemini-cli", "antigravity"].includes(host) ? "inherit" : undefined, `${host} restores model inheritance`);
+      assert.equal(restored.model, host === "antigravity" ? "inherit" : undefined, `${host} restores model inheritance`);
       if (reasoningField) assert.equal(restored[reasoningField], undefined, `${host} removes native reasoning override`);
     }
   } finally {
@@ -413,10 +407,10 @@ test("doctor validates declared role identity and nonempty Codex required fields
     const installed = runCli(["install", "--host", host, "--scope", "project", "--project", project], { env });
     assert.equal(installed.status, 0, `${host}: ${installed.stderr}`);
   }
-  for (const host of ["claude-code", "codex", "cursor", "gemini-cli", "antigravity", "oh-my-pi"]) {
+  for (const host of ["claude-code", "codex", "cursor", "antigravity", "oh-my-pi"]) {
     const filename = rolePath(path.join(project, {
       "claude-code": ".claude/agents", codex: ".codex/agents", cursor: ".cursor/agents",
-      "gemini-cli": ".gemini/agents", antigravity: ".agents/agents", "oh-my-pi": ".omp/agents",
+      antigravity: ".agents/agents", "oh-my-pi": ".omp/agents",
     }[host]), host, "researcher");
     const content = await readFile(filename, "utf8");
     if (host === "codex") {
@@ -623,7 +617,7 @@ test("JSON mode survives argument parsing errors", () => {
   }
 });
 
-for (const host of ["claude-code", "codex", "cursor", "gemini-cli", "antigravity", "oh-my-pi", "devin"]) {
+for (const host of ["claude-code", "codex", "cursor", "antigravity", "oh-my-pi", "devin"]) {
   test(`host-aware model inheritance: ${host}`, async (t) => {
     const { env, engineer, configure, project } = await diagnosticFixture(t, host);
     const reasoningField = { "claude-code": "effort", codex: "model_reasoning_effort", "oh-my-pi": "thinking-level" }[host];
@@ -659,7 +653,7 @@ for (const host of ["claude-code", "codex", "cursor", "gemini-cli", "antigravity
     const reset = runCli([...configure, "--reset"], { env });
     assert.equal(reset.status, 0, reset.stderr);
     const cleared = parseRole(host, await readFile(engineer, "utf8"));
-    assert.equal(cleared.model, ["gemini-cli", "antigravity"].includes(host) ? "inherit" : undefined);
+    assert.equal(cleared.model, host === "antigravity" ? "inherit" : undefined);
     if (reasoningField) assert.equal(cleared[reasoningField], undefined, "reset clears effort too");
   });
 }

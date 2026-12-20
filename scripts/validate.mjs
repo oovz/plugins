@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { lstat } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -8,7 +7,6 @@ import { allHostTargets, renderHost, resolveHost, supportsHost } from "./lib/hos
 import { assert, classifyCodexComponents, discoverMarketplace, flatAgentId, inspectPlugin, inspectSkill, parseFrontmatter, ROOT } from "./lib/marketplace.mjs";
 import { assertCatalogMatchesSchemas } from "./lib/schema.mjs";
 
-const GEMINI_TOOLS = new Set(["read_file", "read_many_files", "grep_search", "glob", "list_directory", "replace", "write_file", "run_shell_command", "google_web_search", "web_fetch", "ask_user"]);
 const ANTIGRAVITY_TOOLS = new Set(["view_file", "list_dir", "find_by_name", "grep_search", "write_to_file", "replace_file_content", "multi_replace_file_content", "run_command", "search_web", "read_url_content", "invoke_subagent", "ask_question"]);
 const CLAUDE_TOOLS = new Set(["Read", "Grep", "Glob", "Write", "Edit", "Bash", "WebSearch", "WebFetch", "Agent", "AskUserQuestion"]);
 const OH_MY_PI_TOOLS = new Set([
@@ -87,19 +85,6 @@ function validateRenderedAgent(plugin, agent, target, artifacts) {
     assert(value.name === flat, `Codex agent ${agent.id} has incorrect id`);
     assert(value.sandbox_mode === undefined, `Codex agent ${agent.id} inherits the parent session's sandbox`);
     assert(value.model === undefined && value.model_reasoning_effort === undefined, `Codex agent ${agent.id} must inherit model and reasoning`);
-  } else if (target.id === "gemini-cli") {
-    const parsed = parseMarkdownArtifact(artifacts.get(`agents/${flat}.md`), `Gemini agent ${agent.id}`);
-    assert(parsed.frontmatter.name === flat && parsed.frontmatter.kind === "local" && parsed.frontmatter.model === "inherit", `Gemini agent ${agent.id} has invalid identity/kind/model`);
-    for (const key of ["max_turns", "timeout_mins", "temperature"]) assert(parsed.frontmatter[key] === undefined, `Gemini agent ${agent.id} must not hard-code ${key}`);
-    if (inheritsPermissions) {
-      assert(parsed.frontmatter.tools === undefined, `Gemini permission-inheriting agent ${agent.id} must omit tools so the parent tool set is inherited`);
-      return;
-    }
-    assert(Array.isArray(parsed.frontmatter.tools), `Gemini explicit agent ${agent.id} must declare tools`);
-    for (const tool of parsed.frontmatter.tools) assert(GEMINI_TOOLS.has(tool), `Gemini agent ${agent.id} has unknown tool ${tool}`);
-    if (agent.workspace === "read-only") for (const tool of ["replace", "write_file"]) assert(!parsed.frontmatter.tools.includes(tool), `Gemini read-only agent ${agent.id} exposes ${tool}`);
-    if (!agent.shell) assert(!parsed.frontmatter.tools.includes("run_shell_command"), `Gemini shell-denied agent ${agent.id} exposes shell`);
-    if (agent.question) assert(parsed.frontmatter.tools.includes("ask_user"), `Gemini question-capable agent ${agent.id} must expose ask_user`);
   } else if (target.id === "antigravity") {
     const parsed = parseMarkdownArtifact(artifacts.get(`agents/${flat}.md`), `Antigravity agent ${agent.id}`);
     const fm = parsed.frontmatter;
@@ -173,7 +158,6 @@ async function validatePlugin(plugin) {
     const neutralFields = new Set(["name", "description"]);
     for (const key of Object.keys(agent.frontmatter)) assert(neutralFields.has(key), `${plugin.manifest.id} canonical agent ${agent.id} has host-specific frontmatter field ${key}`);
     assert(agent.body.trim().length > 0, `${plugin.manifest.id} canonical agent ${agent.id} body is empty`);
-    if (plugin.manifest.hosts?.["gemini-cli"]?.enabled === true) assert(!agent.delegates, `${plugin.manifest.id} cannot enable Gemini CLI for recursively delegating agent ${agent.id}`);
   }
 
   for (const target of allHostTargets()) {
@@ -233,10 +217,6 @@ async function validatePlugin(plugin) {
       const manifest = JSON.parse(artifacts.get("plugin.json"));
       assert(manifest.name === plugin.manifest.id && manifest.version === undefined, `Antigravity manifest for ${plugin.manifest.id} has invalid fields`);
     }
-    if (target.id === "gemini-cli") {
-      const manifest = JSON.parse(artifacts.get("gemini-extension.json"));
-      assert(manifest.name === plugin.manifest.id && manifest.version === plugin.manifest.version, `Gemini manifest for ${plugin.manifest.id} is invalid`);
-    }
     if (target.id === "devin") {
       const manifest = JSON.parse(artifacts.get(".devin-plugin/plugin.json"));
       assert(manifest.name === plugin.manifest.id && manifest.version === plugin.manifest.version, `Devin manifest for ${plugin.manifest.id} is invalid`);
@@ -256,7 +236,6 @@ async function validatePlugin(plugin) {
 export async function validateRepository(root = ROOT) {
   const catalog = await discoverMarketplace(root);
   await assertCatalogMatchesSchemas(catalog);
-  try { await lstat(path.join(root, "gemini-extension.json")); throw new Error("repository root must not be a Gemini extension; remove gemini-extension.json"); } catch (error) { if (error.code !== "ENOENT") throw error; }
   const skills = await Promise.all(catalog.skills.map(inspectSkill));
   const plugins = await Promise.all(catalog.plugins.map((plugin) => inspectPlugin({ ...plugin, catalogSkills: skills })));
   const flatIds = new Set();

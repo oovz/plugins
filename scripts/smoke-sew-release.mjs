@@ -9,7 +9,7 @@ import { parse as parseToml } from "smol-toml";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 
-const HOSTS = Object.freeze(["claude-code", "codex", "opencode", "cursor", "gemini-cli", "antigravity", "oh-my-pi", "devin"]);
+const HOSTS = Object.freeze(["claude-code", "codex", "opencode", "cursor", "antigravity", "oh-my-pi", "devin"]);
 const ROLES = Object.freeze(["researcher", "engineer", "verifier"]);
 const REASONING_FIELD = Object.freeze({ "claude-code": "effort", codex: "model_reasoning_effort", opencode: "variant", "oh-my-pi": "thinking-level" });
 
@@ -52,7 +52,7 @@ function roleRoot(host, scope, project, env) {
   if (scope === "project") {
     const relative = {
       "claude-code": ".claude/agents", codex: ".codex/agents", opencode: ".opencode/agents",
-      cursor: ".cursor/agents", "gemini-cli": ".gemini/agents", antigravity: ".agents/agents", "oh-my-pi": ".omp/agents", devin: ".devin/agents",
+      cursor: ".cursor/agents", antigravity: ".agents/agents", "oh-my-pi": ".omp/agents", devin: ".devin/agents",
     }[host];
     return path.join(project, relative);
   }
@@ -61,7 +61,6 @@ function roleRoot(host, scope, project, env) {
     codex: env.CODEX_HOME,
     opencode: env.OPENCODE_CONFIG_DIR,
     cursor: path.join(env.HOME, ".cursor"),
-    "gemini-cli": path.join(env.GEMINI_CLI_HOME, ".gemini"),
     antigravity: path.join(env.HOME, ".gemini", "config"),
     "oh-my-pi": path.join(env.HOME, ".omp", "profiles", "smoke", "agent"),
     devin: path.join(process.platform === "win32" ? env.APPDATA : env.XDG_CONFIG_HOME, "devin"),
@@ -100,7 +99,6 @@ async function smoke(artifactDirectory) {
     const codexHome = path.join(scratch, "Codex home ü");
     const claudeConfig = path.join(scratch, "Claude config ü");
     const openCodeConfig = path.join(scratch, "OpenCode config ü");
-    const geminiHome = path.join(scratch, "Gemini home ü");
     await mkdir(project, { recursive: true });
     await mkdir(userOnlyProject, { recursive: true });
     const defaultClaudeAgents = path.join(home, ".claude", "agents");
@@ -116,7 +114,6 @@ async function smoke(artifactDirectory) {
       CODEX_HOME: codexHome,
       CLAUDE_CONFIG_DIR: claudeConfig,
       OPENCODE_CONFIG_DIR: openCodeConfig,
-      GEMINI_CLI_HOME: geminiHome,
       OMP_PROFILE: "smoke",
       PI_PROFILE: undefined,
       PI_CONFIG_DIR: ".omp",
@@ -124,14 +121,14 @@ async function smoke(artifactDirectory) {
       PATH: "",
     };
     const cliEnv = { ...env, PATH: path.dirname(process.execPath) };
-    const unrelatedSettings = path.join(geminiHome, ".gemini", "settings.json");
+    const unrelatedSettings = path.join(home, ".gemini", "config", "settings.json");
     await mkdir(path.dirname(unrelatedSettings), { recursive: true });
-    await writeFile(unrelatedSettings, "{\"general\":{\"checkpointing\":{\"enabled\":true}}}\n");
+    await writeFile(unrelatedSettings, "{\"unrelated\":true}\n");
 
     const userFiles = new Map();
     for (const host of HOSTS) {
       const userRoot = roleRoot(host, "user", project, cliEnv);
-      invokeSew(npmBin, ["install", "--host", host, "--scope", "user"], cliEnv);
+      invokeSew(npmBin, ["install", "--host", host === "cursor" ? "grok-build" : host, "--scope", "user"], cliEnv);
       const createdUserFiles = await readRoleSet(host, userRoot);
       for (const role of ROLES) assert.equal(typeof createdUserFiles.get(role), "string", `${host}/${role} user file`);
 
@@ -156,7 +153,7 @@ async function smoke(artifactDirectory) {
       }
       invokeSew(npmBin, ["models", "configure", "--host", host, "--scope", "user", "--role", "engineer", "--reset"], cliEnv);
       const resetUserEngineer = parseRole(host, await readFile(roleFile(host, userRoot, "engineer"), "utf8"));
-      assert.equal(resetUserEngineer.model, ["gemini-cli", "antigravity"].includes(host) ? "inherit" : undefined, `${host} user reset`);
+      assert.equal(resetUserEngineer.model, host === "antigravity" ? "inherit" : undefined, `${host} user reset`);
       if (REASONING_FIELD[host]) assert.equal(resetUserEngineer[REASONING_FIELD[host]], undefined, `${host} user reasoning reset`);
       userFiles.set(host, await readRoleSet(host, userRoot));
       const userReport = JSON.parse(invokeSew(npmBin, ["doctor", "--host", host, "--project", userOnlyProject, "--json"], cliEnv));
@@ -182,7 +179,7 @@ async function smoke(artifactDirectory) {
       if (REASONING_FIELD[host]) assert.equal(preservedProjectEngineer[REASONING_FIELD[host]], "high", `${host} repeat install preserves reasoning`);
       invokeSew(npmBin, ["models", "configure", "--host", host, "--scope", "project", "--project", project, "--role", "engineer", "--reset"], cliEnv);
       const resetProjectEngineer = parseRole(host, await readFile(roleFile(host, projectRoot, "engineer"), "utf8"));
-      assert.equal(resetProjectEngineer.model, ["gemini-cli", "antigravity"].includes(host) ? "inherit" : undefined, `${host} project reset`);
+      assert.equal(resetProjectEngineer.model, host === "antigravity" ? "inherit" : undefined, `${host} project reset`);
       if (REASONING_FIELD[host]) assert.equal(resetProjectEngineer[REASONING_FIELD[host]], undefined, `${host} project reasoning reset`);
       const report = JSON.parse(invokeSew(npmBin, ["doctor", "--host", host, "--project", project, "--json"], cliEnv));
       assert.equal(report.status, "configuration-valid", `${host} aggregate doctor result`);
@@ -210,7 +207,7 @@ async function smoke(artifactDirectory) {
     assert.equal(await readFile(cursorSettings, "utf8"), "{\"preserve\":true}\n");
     assert.equal(await readFile(cursorSidecar, "utf8"), "local agent\n");
 
-    assert.equal(await readFile(unrelatedSettings, "utf8"), "{\"general\":{\"checkpointing\":{\"enabled\":true}}}\n");
+    assert.equal(await readFile(unrelatedSettings, "utf8"), "{\"unrelated\":true}\n");
     assert.equal(await readFile(defaultClaudeSentinel, "utf8"), "preserve default profile\n");
     await assert.rejects(readFile(roleFile("claude-code", defaultClaudeAgents, "engineer")), /ENOENT/u);
     process.stdout.write(`smoked @oovz/sew ${version} on ${process.platform} with ${HOSTS.length} host configurations and npm command entry ${npmBin}\n`);

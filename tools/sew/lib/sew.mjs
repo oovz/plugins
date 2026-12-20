@@ -33,7 +33,7 @@ Usage:
   sew doctor [--host <all|host,...>] [--project <path>]
 
 Hosts:
-  ${HOSTS.join(", ")}
+  ${HOSTS.join(", ")}, grok-build (Agents Window, same files as cursor)
 
 Install replaces only the three SEW role files. Changed files require --force. Repeated installs of current files are safe.
 Model overrides are syntax-checked from local host schemas. Install and model configuration do not fetch model catalogs or invoke host commands.

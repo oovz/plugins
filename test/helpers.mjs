@@ -48,7 +48,6 @@ export async function createFixturePlugin(root, id, version, options = {}) {
   const hosts = options.hosts ?? {
     "claude-code": { enabled: true },
     codex: { enabled: true },
-    "gemini-cli": { enabled: true },
     antigravity: { enabled: true },
     "oh-my-pi": { enabled: true },
     opencode: { enabled: true },

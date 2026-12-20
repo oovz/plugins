@@ -252,7 +252,7 @@ async function commitManagedOperationLocked(operation, plan) {
       if (root) await assertSafePath(root, file.destination, planAnchorFor(root, plan));
       await io.mkdir(path.dirname(file.destination), { recursive: true });
       if (root) await assertSafePath(root, file.destination, planAnchorFor(root, plan));
-      const temporary = `${file.destination}.sew-tmp-${token}`;
+      const temporary = `${file.destination}.oovz-tmp-${token}`;
       staged.push({ temporary, destination: file.destination, rootPath: root, root, anchor: root ? planAnchorFor(root, plan) : undefined });
       if (root) await assertSafePath(root, temporary, planAnchorFor(root, plan));
       await io.writeFile(temporary, file.content, { flag: "wx", mode: file.mode ?? 0o600 });
@@ -265,7 +265,7 @@ async function commitManagedOperationLocked(operation, plan) {
       const item = [...plan.removals, ...plan.writes].find((candidate) => candidate.destination === destination);
       const root = item ? planRootOrFilesystem(item, plan) : undefined;
       if (root) await assertSafePath(root, destination, planAnchorFor(root, plan));
-      const backup = `${destination}.sew-backup-${token}`;
+      const backup = `${destination}.oovz-backup-${token}`;
       if (root) await assertSafePath(root, backup, planAnchorFor(root, plan));
       try {
         await io.rename(destination, backup);

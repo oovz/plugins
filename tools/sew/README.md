@@ -28,8 +28,7 @@ The CLI supports Windows, macOS and Linux. For Devin, use SEW CLI 0.15.0 or late
 | Claude Code | `${CLAUDE_CONFIG_DIR:-~/.claude}/agents` | `<project>/.claude/agents` | Windows/macOS/Linux | Not specified |
 | Codex | `${CODEX_HOME:-~/.codex}/agents` | `<project>/.codex/agents` | Windows/macOS/Linux | Not specified |
 | OpenCode | `${OPENCODE_CONFIG_DIR:-${XDG_CONFIG_HOME:-~/.config}/opencode}/agents` | `<project>/.opencode/agents` | Windows/macOS/Linux | Not specified |
-| Cursor | `~/.cursor/agents` | `<project>/.cursor/agents` | Windows/macOS/Linux | Not specified |
-| Gemini CLI | `${GEMINI_CLI_HOME:-~}/.gemini/agents` | `<project>/.gemini/agents` | Windows/macOS/Linux | Not specified |
+| Grok Build desktop / Cursor | `~/.cursor/agents` (desktop) | `<project>/.cursor/agents` (desktop and Cursor CLI) | Windows/macOS/Linux | Not specified |
 | Antigravity CLI (`agy`) | `~/.gemini/config/agents` | `<project>/.agents/agents` | Windows/macOS/Linux | See model tier notes below |
 | Oh My Pi (`omp`) | `~/.omp/agent/agents` by default, see profiles below | `<project>/.omp/agents` | Windows/macOS/Linux | Not specified |
 | Devin CLI and Devin Desktop (`--host devin`) | `${XDG_CONFIG_HOME:-~/.config}/devin/agents` on macOS/Linux or `%APPDATA%\devin\agents` on Windows | `<project>/.devin/agents` | Windows/macOS/Linux | [Custom subagent support](https://docs.devin.ai/cli/subagents#custom-subagents) |
@@ -38,7 +37,9 @@ For [Oh My Pi profiles](https://github.com/can1357/oh-my-pi/blob/v19.8.3/docs/co
 
 SEW uses `PI_PROFILE` only when `OMP_PROFILE` is unset. An empty value or `default` selects the default profile. `PI_CONFIG_DIR` replaces the user configuration directory name `.omp`. Only the default profile accepts a custom `PI_CODING_AGENT_DIR`, with `agents/` appended. The project location stays fixed.
 
-The Gemini CLI's `GEMINI_CLI_HOME` is a parent directory. It contains `.gemini`; SEW appends that directory before writing `agents/`. See the [official Gemini CLI configuration reference](https://geminicli.com/docs/reference/configuration/#gemini_cli_home). Antigravity CLI user and project agent locations follow its [official custom-agent documentation](https://antigravity.google/docs/cli/commands/agents).
+Grok Build's [Agents Window](https://docs.grok.com/build/agents-window/subagents) and the legacy Cursor CLI share the `cursor` adapter. SEW accepts either `grok-build` or `cursor` and reports the canonical host ID `cursor` once. The CLI `cursor-agent` loads project-level agents only.
+
+Antigravity CLI user and project agent locations follow its [official custom-agent documentation](https://antigravity.google/docs/cli/commands/agents).
 
 Native harness execution has not been verified for every listed host. Use `doctor` to check configuration files, then start a session in your harness to confirm the roles load.
 
@@ -62,7 +63,7 @@ npx @oovz/sew models configure --host codex --role engineer --model inherit
 
 | Harness | Configuration written by `--model inherit` |
 |---|---|
-| Claude Code, Cursor, Gemini CLI, Antigravity CLI | `model: inherit` |
+| Claude Code, Grok Build desktop / Cursor, Antigravity CLI | `model: inherit` |
 | Codex, Oh My Pi, Devin | Removes the `model` field so the host resolves it |
 | OpenCode | **Not supported**; the command rejects it without writing |
 
@@ -70,7 +71,7 @@ For OpenCode, use `--reset` to remove both overrides, or provide a concrete `pro
 
 Devin resolves an omitted `model` using its default subagent model. Use `--model MODEL_ID` to pin a Devin role's model. [Devin subagent model selection](https://docs.devin.ai/cli/subagents#which-model-does-a-subagent-use)
 
-Host precedence still applies: Codex agent defaults or invocation settings and Oh My Pi task settings can take precedence over the parent model. Explicit `inherit` and an omitted field can also differ in Claude Code when environment overrides are set. See [Claude Code](https://code.claude.com/docs/en/sub-agents#choose-a-model), [Codex](https://learn.chatgpt.com/docs/agent-configuration/subagents), [Cursor](https://cursor.com/docs/subagents), [Gemini CLI](https://geminicli.com/docs/core/subagents/#configuration-schema), [Antigravity CLI](https://antigravity.google/docs/subagents?tab=cli), [Oh My Pi](https://github.com/can1357/oh-my-pi/blob/main/docs/task-agent-discovery.md#model-and-structured-output-precedence), and [OpenCode](https://opencode.ai/docs/agents/#model) for native resolution rules.
+Host precedence still applies: Codex agent defaults or invocation settings and Oh My Pi task settings can take precedence over the parent model. Explicit `inherit` and an omitted field can also differ in Claude Code when environment overrides are set. See [Claude Code](https://code.claude.com/docs/en/sub-agents#choose-a-model), [Codex](https://learn.chatgpt.com/docs/agent-configuration/subagents), [Grok Build](https://docs.grok.com/build/agents-window/subagents), [Antigravity CLI](https://antigravity.google/docs/subagents?tab=cli), [Oh My Pi](https://github.com/can1357/oh-my-pi/blob/main/docs/task-agent-discovery.md#model-and-structured-output-precedence), and [OpenCode](https://opencode.ai/docs/agents/#model) for native resolution rules.
 
 The command changes only model and host-supported reasoning fields in the selected role file. Existing instructions, descriptions and unrelated frontmatter/TOML fields are preserved. Use `--reset` to remove those override fields from the selected file and let the host resolve configuration normally:
 

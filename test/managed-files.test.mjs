@@ -31,7 +31,7 @@ test("partial staging writes are removed and do not change the existing destinat
   const { destination, plan } = await managedPlan(t);
   plan.io = {
     async writeFile(file, content, options) {
-      if (file.includes(".sew-tmp-")) {
+      if (file.includes(".oovz-tmp-")) {
         await writeFile(file, "partial", options);
         throw Object.assign(new Error("staging write failed"), { code: "EIO" });
       }
@@ -48,7 +48,7 @@ test("post-commit cleanup failures retain the prior backup while the new destina
   const { destination, plan } = await managedPlan(t);
   plan.io = {
     async rm(target, options) {
-      if (target.includes(".sew-backup-")) throw Object.assign(new Error("cleanup denied"), { code: "EACCES" });
+      if (target.includes(".oovz-backup-")) throw Object.assign(new Error("cleanup denied"), { code: "EACCES" });
       return rm(target, options);
     },
   };
@@ -91,7 +91,7 @@ test("changed trusted anchors stop rollback and preserve the recoverable origina
   plan.io = {
     async rename(from, to) {
       await rename(from, to);
-      if (!changed && from.includes(".sew-tmp-") && to === first) {
+      if (!changed && from.includes(".oovz-tmp-") && to === first) {
         changed = true;
         await rename(anchor, retained);
         await symlink(outside, anchor, process.platform === "win32" ? "junction" : "dir");
@@ -105,7 +105,7 @@ test("changed trusted anchors stop rollback and preserve the recoverable origina
     return true;
   });
   const retainedPlugin = path.join(retained, "plugin");
-  const recoveryName = (await readdir(retainedPlugin)).find((name) => name.startsWith("first.md.sew-backup-"));
+  const recoveryName = (await readdir(retainedPlugin)).find((name) => name.startsWith("first.md.oovz-backup-"));
   assert.ok(recoveryName, "the old destination backup remains in the captured directory");
   assert.equal(await readFile(path.join(retainedPlugin, recoveryName), "utf8"), "old first\n");
   assert.deepEqual(await readdir(outside), []);
