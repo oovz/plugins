@@ -31,8 +31,12 @@ The CLI supports Windows, macOS and Linux. For Devin, use SEW CLI 0.15.0 or late
 | Cursor | `~/.cursor/agents` | `<project>/.cursor/agents` | Windows/macOS/Linux | Not specified |
 | Gemini CLI | `${GEMINI_CLI_HOME:-~}/.gemini/agents` | `<project>/.gemini/agents` | Windows/macOS/Linux | Not specified |
 | Antigravity CLI (`agy`) | `~/.gemini/config/agents` | `<project>/.agents/agents` | Windows/macOS/Linux | See model tier notes below |
-| Oh My Pi (`omp`) | `~/.omp/agent/agents` | `<project>/.omp/agents` | Windows/macOS/Linux | Not specified |
+| Oh My Pi (`omp`) | `~/.omp/agent/agents` by default, see profiles below | `<project>/.omp/agents` | Windows/macOS/Linux | Not specified |
 | Devin CLI and Devin Desktop (`--host devin`) | `${XDG_CONFIG_HOME:-~/.config}/devin/agents` on macOS/Linux or `%APPDATA%\devin\agents` on Windows | `<project>/.devin/agents` | Windows/macOS/Linux | [Custom subagent support](https://docs.devin.ai/cli/subagents#custom-subagents) |
+
+For [Oh My Pi profiles](https://github.com/can1357/oh-my-pi/blob/v19.8.3/docs/config-usage.md#profiles), set `OMP_PROFILE` in the shell running SEW. For example, if you launch `omp --profile work`, set `OMP_PROFILE=work` for `install`, `models configure`, and `doctor` to use `~/.omp/profiles/work/agent/agents`. Check the target with `install --host oh-my-pi --dry-run` before upgrading. Existing files stay in their original locations.
+
+SEW uses `PI_PROFILE` only when `OMP_PROFILE` is unset. An empty value or `default` selects the default profile. `PI_CONFIG_DIR` replaces the user configuration directory name `.omp`. Only the default profile accepts a custom `PI_CODING_AGENT_DIR`, with `agents/` appended. The project location stays fixed.
 
 The Gemini CLI's `GEMINI_CLI_HOME` is a parent directory. It contains `.gemini`; SEW appends that directory before writing `agents/`. See the [official Gemini CLI configuration reference](https://geminicli.com/docs/reference/configuration/#gemini_cli_home). Antigravity CLI user and project agent locations follow its [official custom-agent documentation](https://antigravity.google/docs/cli/commands/agents).
 

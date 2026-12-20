@@ -36,7 +36,11 @@ function parseRole(host, content) {
 function runCli(args, { env = {}, cwd = ROOT } = {}) {
   return spawnSync(process.execPath, [SEW_CLI, ...args], {
     cwd,
-    env: { ...process.env, ...env },
+    env: {
+      ...process.env,
+      OMP_PROFILE: undefined, PI_PROFILE: undefined, PI_CONFIG_DIR: undefined, PI_CODING_AGENT_DIR: undefined,
+      ...env,
+    },
     encoding: "utf8",
     windowsHide: true,
   });
@@ -90,6 +94,50 @@ test("Claude Code honors CLAUDE_CONFIG_DIR for user files and keeps project scop
   assert.equal(internals.roleAgentRoot("claude-code", "user", process.cwd(), { HOME: home, CLAUDE_CONFIG_DIR: custom }), path.join(custom, "agents"));
   assert.equal(internals.roleAgentRoot("claude-code", "user", process.cwd(), { HOME: home, CLAUDE_CONFIG_DIR: "" }), path.join(home, ".claude", "agents"));
   assert.equal(internals.roleAgentRoot("claude-code", "project", custom, { HOME: home, CLAUDE_CONFIG_DIR: custom }), path.join(custom, ".claude", "agents"));
+});
+
+test("Oh My Pi installs, configures and inspects the same named profile without touching other scopes", async (t) => {
+  const root = await temp("sew-omp-profile-");
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const home = path.join(root, "home ü");
+  const agentDir = path.join(home, ".custom", "profiles", "work", "agent");
+  const env = {
+    HOME: home, USERPROFILE: home, PI_CONFIG_DIR: ".custom",
+    OMP_PROFILE: "work", PI_PROFILE: "other", PI_CODING_AGENT_DIR: path.join(root, "override"),
+  };
+  const host = "oh-my-pi";
+  const install = runCli(["install", "--host", host], { env });
+  assert.equal(install.status, 0, install.stderr);
+  const engineer = rolePath(path.join(agentDir, "agents"), host, "engineer");
+  const configure = runCli(["models", "configure", "--host", host, "--role", "engineer", "--model", "example-model"], { env });
+  assert.equal(configure.status, 0, configure.stderr);
+  assert.equal(parseRole(host, await readFile(engineer, "utf8")).model, "example-model");
+  const doctor = runCli(["doctor", "--host", host, "--project", root, "--json"], { env });
+  assert.equal(doctor.status, 0, doctor.stderr);
+  const report = JSON.parse(doctor.stdout).hosts[0];
+  assert.equal(report.status, "configuration-valid");
+  assert.equal(report.user.roles.find((role) => role.role === "engineer").path, engineer);
+  assert.equal(report.project.root, path.join(root, ".omp", "agents"));
+  assert.deepEqual(await tree(root), ["engineer", "researcher", "verifier"]
+    .map((role) => `home ü/.custom/profiles/work/agent/agents/senior-engineering-workflow-${role}.md`));
+});
+
+test("Oh My Pi resolves legacy profiles, explicit defaults and custom user directories", async () => {
+  const { internals } = await import(pathToFileURL(path.join(PACKAGE_ROOT, "lib", "sew.mjs")).href);
+  const home = path.join(os.tmpdir(), "omp home");
+  const userRoot = (env) => internals.roleAgentRoot("oh-my-pi", "user", home, { HOME: home, USERPROFILE: home, ...env });
+  const standard = path.join(home, ".omp", "agent", "agents");
+  const legacy = path.join(home, ".omp", "profiles", "work", "agent");
+  const custom = path.join(home, "custom");
+  assert.equal(userRoot({}), standard);
+  assert.equal(userRoot({ PI_PROFILE: " work " }), path.join(legacy, "agents"));
+  assert.equal(userRoot({ OMP_PROFILE: "", PI_PROFILE: "work" }), standard);
+  assert.equal(userRoot({ OMP_PROFILE: "default", PI_PROFILE: "work", PI_CODING_AGENT_DIR: legacy }), standard);
+  assert.equal(userRoot({ PI_CONFIG_DIR: ".alt" }), path.join(home, ".alt", "agent", "agents"));
+  assert.equal(userRoot({ PI_CONFIG_DIR: ".alt", PI_CODING_AGENT_DIR: custom }), path.join(custom, "agents"));
+  for (const name of ["../other", "work.", "con.txt", "A", "a".repeat(65)]) {
+    assert.throws(() => userRoot({ OMP_PROFILE: name }), /Invalid OMP profile/u);
+  }
 });
 
 test("Devin role lookup uses the platform's config home and the project's .devin directory", async () => {

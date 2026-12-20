@@ -63,7 +63,7 @@ function roleRoot(host, scope, project, env) {
     cursor: path.join(env.HOME, ".cursor"),
     "gemini-cli": path.join(env.GEMINI_CLI_HOME, ".gemini"),
     antigravity: path.join(env.HOME, ".gemini", "config"),
-    "oh-my-pi": path.join(env.HOME, ".omp", "agent"),
+    "oh-my-pi": path.join(env.HOME, ".omp", "profiles", "smoke", "agent"),
     devin: path.join(process.platform === "win32" ? env.APPDATA : env.XDG_CONFIG_HOME, "devin"),
   }[host];
   return path.join(user, "agents");
@@ -117,6 +117,10 @@ async function smoke(artifactDirectory) {
       CLAUDE_CONFIG_DIR: claudeConfig,
       OPENCODE_CONFIG_DIR: openCodeConfig,
       GEMINI_CLI_HOME: geminiHome,
+      OMP_PROFILE: "smoke",
+      PI_PROFILE: undefined,
+      PI_CONFIG_DIR: ".omp",
+      PI_CODING_AGENT_DIR: undefined,
       PATH: "",
     };
     const cliEnv = { ...env, PATH: path.dirname(process.execPath) };

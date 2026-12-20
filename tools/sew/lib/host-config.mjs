@@ -10,7 +10,7 @@ export const HOST_CONFIG = Object.freeze({
   cursor: { directory: ".cursor/agents", extension: ".md", userRoot: ({ home }) => path.join(home, ".cursor") },
   "gemini-cli": { directory: ".gemini/agents", extension: ".md", userRoot: ({ home, env }) => path.join(path.resolve(env.GEMINI_CLI_HOME || home), ".gemini") },
   antigravity: { directory: ".agents/agents", extension: ".md", userRoot: ({ home }) => path.join(home, ".gemini", "config") },
-  "oh-my-pi": { directory: ".omp/agents", extension: ".md", userRoot: ({ home }) => path.join(home, ".omp", "agent") },
+  "oh-my-pi": { directory: ".omp/agents", extension: ".md", userRoot: ompAgentDir },
   devin: {
     directory: ".devin/agents",
     extension: ".md",
@@ -20,6 +20,28 @@ export const HOST_CONFIG = Object.freeze({
     ),
   },
 });
+
+// Match Oh My Pi's normalizeProfileName and resolveActiveAgentDirOverride (packages/utils/src/dirs.ts).
+function validOmpProfile(name) {
+  return /^[a-z0-9][a-z0-9._-]{0,63}$/u.test(name) && !name.endsWith(".")
+    && !/^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/u.test(name);
+}
+
+function ompAgentDir({ home, env }) {
+  const config = path.join(home, env.PI_CONFIG_DIR || ".omp");
+  const legacy = env.PI_PROFILE?.trim();
+  const profile = env.OMP_PROFILE?.trim() ?? legacy;
+  if (profile && profile !== "default") {
+    if (!validOmpProfile(profile)) throw new CliError(`Invalid OMP profile: ${JSON.stringify(profile)}`);
+    return path.join(config, "profiles", profile, "agent");
+  }
+
+  // An explicit default can supersede a parent profile that exported its own agent directory.
+  const override = env.PI_CODING_AGENT_DIR;
+  const inherited = legacy && legacy !== "default" && validOmpProfile(legacy)
+    && override === path.join(config, "profiles", legacy, "agent");
+  return override && !inherited ? path.resolve(override) : path.join(config, "agent");
+}
 
 export function normalizeHome(env = process.env, platform = process.platform) {
   const value = platform === "win32"
