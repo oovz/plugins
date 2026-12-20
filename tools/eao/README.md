@@ -1,23 +1,37 @@
 # @oovz/eao
 
-`@oovz/eao` configures Researcher, Engineer, and Verifier roles. It writes host-native agent files and optional model and reasoning settings. Use your harness to install plugins, Agent Skills, and MCP servers.
+`@oovz/eao` configures the Researcher, Engineer, and Verifier roles for Engineering Agent Orchestrator (EAO). It writes host-native agent files and optional model and reasoning settings. Use your harness to install plugins, Agent Skills, and MCP servers.
 
 ## Install
 
-Requires Node.js 22 or later.
+Use Node.js 22 or later. Copy the command for your host. Each command installs all three roles with host defaults. Skip direct installation when your native plugin already provides the roles.
 
-```text
-npx @oovz/eao install --host codex --scope user
-npx @oovz/eao install --host cursor --scope project --project /absolute/path/to/project
-```
+| Host | Install roles |
+|---|---|
+| Codex | `npx -y @oovz/eao codex` |
+| Oh My Pi | `npx -y @oovz/eao oh-my-pi` |
+| Claude Code | `npx -y @oovz/eao claude-code` |
+| Grok Build desktop (formerly Cursor) | `npx -y @oovz/eao grok-build` |
+| Cursor CLI (`cursor-agent`), from your project root | `npx -y @oovz/eao cursor --scope project` |
+| OpenCode | `npx -y @oovz/eao opencode` |
+| Antigravity CLI | `npx -y @oovz/eao antigravity` |
+| Devin | `npx -y @oovz/eao devin` |
 
-`user` is the default scope. Project paths must exist. Existing files that match the installed version are unchanged. A valid model/reasoning-only override is preserved on repeat install; other differences report the path and stop. After review, `--force` replaces only those three role files. Other files and host settings are not touched. `--dry-run` reports planned actions without writing files or creating configuration directories.
+`eao <host>` is shorthand for `eao install --host <host>`. Append `--dry-run` to preview the files, or `--scope project --project /absolute/path/to/project` to target another project. For machine-readable output append `--json`.
+
+**Codex** uses its active session provider for every role, whether OpenAI or a custom provider. Choose models that this provider serves. Codex currently ignores `model_provider` in role TOML files. EAO accepts custom model IDs without guessing their provider and warns about this restriction. [Codex custom agent configuration](https://learn.chatgpt.com/docs/agent-configuration/subagents)
+
+`user` is the default scope. Project paths must exist. Repeat installs preserve valid model and reasoning overrides unless you supply new values. Unselected roles keep their comments and formatting. Installation stops before writing if a prompt or other setting has changed, or if applying a requested override would discard local comments or formatting. The error identifies the file to review.
+
+`--force` restores all three packaged role files and their defaults. Save desired overrides first and use this option separately from model options. Other files and host settings are untouched.
 
 Run one EAO operation at a time, and finish editing the selected role files before running it. An installation error can leave some role files updated. Inspect the reported path, correct the problem, and rerun the command.
 
 The EAO installer requires no authentication and does not invoke a harness CLI or model API.
 
-Each installed role includes EAO's core code- and test-quality guidance. The main workflow skill and its detailed references are installed separately through the harness. After a role-prompt update, review installation conflicts and use `--force` when ready to replace the prompt; record and reapply model/reasoning overrides that should survive the replacement. No project hook or test-quality scanner is installed.
+The 0.16 role files include instructions for revised assignments. Engineers identify edits left by withdrawn work, Researchers flag findings that affect other tasks, and Verifiers tie their checks to the current candidate. Install the main workflow skill separately through your harness to get the corresponding orchestration instructions.
+
+When upgrading direct role files, record the model and reasoning settings you want to keep with `doctor --json` for the intended host and project. Changed prompts cause an installation conflict. Review the files, use `install --force` when ready to replace them, then reapply your selections with `models configure`.
 
 ## Locations and platform support
 
@@ -45,14 +59,21 @@ Native harness execution has not been verified for every listed host. Use `docto
 
 ## Model and reasoning settings
 
-By default, each role uses the host's inheritance/default resolution. Invocation settings and host-wide overrides can affect the selected model. Configure one role by ID:
+To set multiple roles during installation, use `--researcher-model`, `--engineer-model`, or `--verifier-model`. Pair each with its optional `--<role>-reasoning` value on supported hosts. Replace the example IDs with models available to your host. All supplied options and all three target files are checked before the first write.
+
+```sh
+npx -y @oovz/eao codex --engineer-model YOUR_CODING_MODEL --engineer-reasoning high --verifier-model YOUR_REVIEW_MODEL
+npx -y @oovz/eao opencode --researcher-model provider/fast --engineer-model provider/code --verifier-model other/review --verifier-reasoning high
+```
+
+To change one installed role, use `models configure` with the same host and scope.
 
 ```text
 npx @oovz/eao models configure --host codex --scope user --role engineer --model YOUR_MODEL_ID --reasoning high
 npx @oovz/eao models configure --host opencode --scope project --project /absolute/path/to/project --role researcher --model YOUR_PROVIDER/YOUR_MODEL_ID --reasoning high
 npx @oovz/eao models configure --host claude-code --role verifier --model sonnet --reasoning high
 npx @oovz/eao models configure --host antigravity --role engineer --model flash
-npx @oovz/eao models configure --host cursor --scope user --role verifier --model composer-2.5
+npx @oovz/eao models configure --host grok-build --scope user --role verifier --model YOUR_MODEL_ID
 ```
 
 Use `--model inherit` to restore the harness-native inheritance setting while preserving existing reasoning settings. Supply `--reasoning` to change reasoning in the same operation.
@@ -71,7 +92,7 @@ For OpenCode, use `--reset` to remove both overrides, or provide a concrete `pro
 
 Devin resolves an omitted `model` using its default subagent model. Use `--model MODEL_ID` to pin a Devin role's model. [Devin subagent model selection](https://docs.devin.ai/cli/subagents#which-model-does-a-subagent-use)
 
-Host precedence still applies: Codex agent defaults or invocation settings and Oh My Pi task settings can take precedence over the parent model. Explicit `inherit` and an omitted field can also differ in Claude Code when environment overrides are set. See [Claude Code](https://code.claude.com/docs/en/sub-agents#choose-a-model), [Codex](https://learn.chatgpt.com/docs/agent-configuration/subagents), [Grok Build](https://docs.grok.com/build/agents-window/subagents), [Antigravity CLI](https://antigravity.google/docs/subagents?tab=cli), [Oh My Pi](https://github.com/can1357/oh-my-pi/blob/main/docs/task-agent-discovery.md#model-and-structured-output-precedence), and [OpenCode](https://opencode.ai/docs/agents/#model) for native resolution rules.
+Host defaults and invocation settings can change the effective model. [Oh My Pi](https://github.com/can1357/oh-my-pi/blob/v19.8.3/docs/task-agent-discovery.md#model-and-structured-output-precedence) checks `task.agentModelOverrides` before role files. In [Claude Code](https://code.claude.com/docs/en/sub-agents#choose-a-model), environment overrides can make an explicit `inherit` behave differently from an omitted field.
 
 The command changes only model and host-supported reasoning fields in the selected role file. Existing instructions, descriptions and unrelated frontmatter/TOML fields are preserved. Use `--reset` to remove those override fields from the selected file and let the host resolve configuration normally:
 
@@ -93,7 +114,7 @@ Doctor parses documented user and project locations for missing role files, malf
 npx @oovz/eao doctor --host all --project /absolute/path/to/project --json
 ```
 
-JSON reports each inventory's scope and each role's path, resolved identity, parse status, and model settings. Text output includes scope, path, and the cause of invalid entries. Errors honor `--json`, including argument errors. Invalid role files produce a nonzero exit status. Missing files are reported as `incomplete` with exit status 0, and an explicitly supplied project directory must exist.
+JSON reports each inventory's scope and each role's path, resolved identity, parse status, and model settings. Warnings appear in `warnings` in JSON mode and on stderr in text mode. A Codex role with an ignored `model_provider` field is flagged with `hasProviderOverride`. Errors honor `--json`, including argument errors. Invalid role files produce a nonzero exit status. Missing files are reported as `incomplete` with exit status 0, and an explicitly supplied project directory must exist.
 
 ## Migrating from SEW
 

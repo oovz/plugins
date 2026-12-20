@@ -243,6 +243,149 @@ test("EAO installs preserve previous role files and reject retired Worker config
   }
 });
 
+test("Grok Build and Cursor share role files and doctor inventories for each scope", async (t) => {
+  const root = await temp("eao-grok-");
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const home = path.join(root, "home");
+  const env = { HOME: home, USERPROFILE: home };
+  const install = runCli(["grok-build", "--json"], { env });
+  assert.equal(install.status, 0, install.stdout);
+  assert.equal(JSON.parse(install.stdout).root, path.join(home, ".cursor", "agents"));
+  const project = ["--scope", "project", "--project", root];
+  const installed = runCli(["cursor", ...project, "--verifier-model", "custom"], { env });
+  assert.equal(installed.status, 0, installed.stderr);
+  const repeated = runCli(["install", "--host", "grok-build", ...project, "--json"], { env });
+  assert.equal(repeated.status, 0, repeated.stdout);
+  assert.ok(JSON.parse(repeated.stdout).actions.every((item) => item.action === "unchanged"));
+  const doctor = runCli(["doctor", "--host", "cursor,grok-build", "--project", root, "--json"], { env });
+  const { hosts } = JSON.parse(doctor.stdout);
+  assert.equal(hosts.length, 1);
+  assert.equal(hosts[0].project.root, path.join(root, ".cursor", "agents"));
+  assert.equal(hosts[0].project.roles.find((role) => role.role === "verifier").model, "custom");
+  assert.equal((await tree(root)).length, 6);
+});
+
+test("install applies independent settings in one pass and preserves unspecified settings on repeat", async (t) => {
+  const project = await temp("eao-quick-");
+  t.after(() => rm(project, { recursive: true, force: true }));
+  const args = ["opencode", "--scope", "project", "--project", project];
+  const settings = ["--researcher-model", "one/fast", "--engineer-model", "one/code#high", "--verifier-model", "two/review", "--verifier-reasoning", "low"];
+  const dryRun = runCli([...args, ...settings, "--dry-run", "--json"]);
+  assert.equal(dryRun.status, 0, dryRun.stdout);
+  assert.deepEqual(JSON.parse(dryRun.stdout).actions.map(({ role, model, reasoning }) => [role, model, reasoning]), [
+    ["researcher", "one/fast", null], ["engineer", "one/code", "high"], ["verifier", "two/review", "low"],
+  ]);
+  assert.deepEqual(await readdir(project), []);
+  const install = runCli([...args, ...settings]);
+  assert.equal(install.status, 0, install.stderr);
+  const roles = path.join(project, ".opencode", "agents");
+  const read = async (role) => parseRole("opencode", await readFile(rolePath(roles, "opencode", role), "utf8"));
+  assert.equal((await read("researcher")).model, "one/fast");
+  assert.equal((await read("engineer")).variant, "high");
+  const updated = runCli([...args, "--engineer-model", "two/code"]);
+  assert.equal(updated.status, 0, updated.stderr);
+  const engineer = await read("engineer");
+  assert.equal(engineer.model, "two/code");
+  assert.equal(engineer.variant, "high");
+  const verifier = await read("verifier");
+  assert.equal(verifier.model, "two/review");
+  assert.equal(verifier.variant, "low");
+});
+
+test("installing settings for one role preserves an omitted Claude model after reset", async (t) => {
+  const { project, env, engineer, configure } = await diagnosticFixture(t, "claude-code");
+  assert.equal(runCli([...configure, "--reset"], { env }).status, 0);
+  const reset = await readFile(engineer, "utf8");
+  assert.equal(parseRole("claude-code", reset).model, undefined);
+  const install = runCli(["claude-code", "--scope", "project", "--project", project, "--researcher-model", "sonnet"], { env });
+  assert.equal(install.status, 0, install.stderr);
+  assert.equal(await readFile(engineer, "utf8"), reset);
+  const researcher = rolePath(path.dirname(engineer), "claude-code", "researcher");
+  assert.equal(parseRole("claude-code", await readFile(researcher, "utf8")).model, "sonnet");
+});
+
+test("repeat install keeps manually formatted settings and comments on unselected roles", async (t) => {
+  const { project, env, engineer } = await diagnosticFixture(t, "codex");
+  const [name, description, ...rest] = (await readFile(engineer, "utf8")).split("\n");
+  const edited = ["# Keep this routing note", "model = 'custom'", description, name, ...rest].join("\n");
+  await writeFile(engineer, edited);
+  const install = runCli(["codex", "--scope", "project", "--project", project, "--researcher-model", "fast"], { env });
+  assert.equal(install.status, 0, install.stderr);
+  assert.equal(await readFile(engineer, "utf8"), edited);
+  const researcher = rolePath(path.dirname(engineer), "codex", "researcher");
+  assert.equal(parseRole("codex", await readFile(researcher, "utf8")).model, "fast");
+});
+
+test("a selected role keeps Windows line endings when its model changes or stays the same", async (t) => {
+  for (const host of ["codex", "claude-code"]) {
+    const { project, env, engineer, configure } = await diagnosticFixture(t, host);
+    const initial = runCli([...configure, "--model", "previous"], { env });
+    assert.equal(initial.status, 0, initial.stderr);
+    const windows = (await readFile(engineer, "utf8")).replace(/\r?\n/gu, "\r\n");
+    await writeFile(engineer, windows);
+    const args = [host, "--scope", "project", "--project", project, "--engineer-model"];
+    const repeat = runCli([...args, "previous", "--json"], { env });
+    assert.equal(repeat.status, 0, repeat.stdout);
+    assert.equal(JSON.parse(repeat.stdout).actions.find((entry) => entry.role === "engineer").action, "unchanged");
+    assert.equal(await readFile(engineer, "utf8"), windows);
+    const changed = runCli([...args, "next"], { env });
+    assert.equal(changed.status, 0, changed.stderr);
+    const content = await readFile(engineer, "utf8");
+    assert.equal(parseRole(host, content).model, "next");
+    assert.doesNotMatch(content, /(?<!\r)\n/u);
+  }
+});
+
+test("a lossy update to a selected role stops the install before any model changes", async (t) => {
+  const { project, env, engineer } = await diagnosticFixture(t, "codex");
+  const researcher = rolePath(path.dirname(engineer), "codex", "researcher");
+  const before = await readFile(researcher);
+  const edited = "# Keep this routing note\n" + await readFile(engineer, "utf8");
+  await writeFile(engineer, edited);
+  const result = runCli(["codex", "--scope", "project", "--project", project, "--researcher-model", "custom", "--engineer-model", "other", "--json"], { env });
+  assert.equal(result.status, 1, result.stdout);
+  assert.ok(JSON.parse(result.stdout).error.includes(engineer));
+  assert.deepEqual(await readFile(researcher), before);
+  assert.equal(await readFile(engineer, "utf8"), edited);
+});
+
+test("unsupported hosts and invalid install options fail before any role is written", async (t) => {
+  const project = await temp("eao-options-");
+  t.after(() => rm(project, { recursive: true, force: true }));
+  for (const inputs of [
+    ["install", "--host", "gemini-cli"],
+    ["install", "--host", "grok"],
+    ["codex", "--model-provider", "second"],
+    ["codex", "--engineer-reasoning", "high"],
+    ["codex", "--force", "--verifier-model", "custom"],
+    ["grok-build", "--researcher-model", "fast", "--verifier-model", "review", "--verifier-reasoning", "high"],
+    ["opencode", "--researcher-model", "one/fast", "--verifier-model", "two/review#low", "--verifier-reasoning", "high"],
+  ]) {
+    const result = runCli([...inputs, "--scope", "project", "--project", project, "--json"]);
+    assert.equal(result.status, 2, result.stdout);
+    assert.ok(JSON.parse(result.stdout).error);
+    assert.deepEqual(await readdir(project), []);
+  }
+});
+
+test("Codex accepts custom provider model IDs and reports ignored per-role providers without editing them", async (t) => {
+  const { env, engineer, configure, doctor } = await diagnosticFixture(t, "codex");
+  const source = await readFile(engineer, "utf8");
+  await writeFile(engineer, 'model_provider = "other"\n' + source);
+  const report = runCli([...doctor, "--json"], { env });
+  assert.equal(report.status, 0, report.stdout);
+  const { hosts, warnings } = JSON.parse(report.stdout);
+  assert.ok(warnings.length);
+  assert.equal(hosts[0].project.roles.find((role) => role.role === "engineer").hasProviderOverride, true);
+  const changed = runCli([...configure, "--model", "vendor/custom-model", "--reasoning", "custom-effort"], { env });
+  assert.equal(changed.status, 0, changed.stderr);
+  assert.match(changed.stderr, /model_provider/u);
+  const role = parseRole("codex", await readFile(engineer, "utf8"));
+  assert.equal(role.model, "vendor/custom-model");
+  assert.equal(role.model_reasoning_effort, "custom-effort");
+  assert.equal(role.model_provider, "other");
+});
+
 test("role model and native reasoning overrides validate and write without discovery", async () => {
   const { internals, main } = await import(`${pathToFileURL(path.join(PACKAGE_ROOT, "lib", "eao.mjs")).href}?static-model=${Date.now()}`);
   const project = await temp("eao-static-model-");

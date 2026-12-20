@@ -128,7 +128,7 @@ async function smoke(artifactDirectory) {
     const userFiles = new Map();
     for (const host of HOSTS) {
       const userRoot = roleRoot(host, "user", project, cliEnv);
-      invokeEao(npmBin, ["install", "--host", host === "cursor" ? "grok-build" : host, "--scope", "user"], cliEnv);
+      invokeEao(npmBin, [host === "cursor" ? "grok-build" : host], cliEnv);
       const createdUserFiles = await readRoleSet(host, userRoot);
       for (const role of ROLES) assert.equal(typeof createdUserFiles.get(role), "string", `${host}/${role} user file`);
 

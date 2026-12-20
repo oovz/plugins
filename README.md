@@ -2,7 +2,7 @@
 
 # Otto's plugins
 
-Engineering workflows, Tauri desktop development, and browser extension debugging for coding agents.
+Software engineering agent orchestration, Tauri desktop development, and browser extension debugging.
 
 [![Validate marketplace](https://github.com/oovz/plugins/actions/workflows/validate.yml/badge.svg)](https://github.com/oovz/plugins/actions/workflows/validate.yml)
 
@@ -14,7 +14,7 @@ Engineering workflows, Tauri desktop development, and browser extension debuggin
 
 | Plugin | Plugin ID | Use it to |
 | --- | --- | --- |
-| <img src="plugins/engineering-agent-orchestrator/assets/icon.svg" alt="" width="24" height="24"> [Engineering Agent Orchestrator](plugins/engineering-agent-orchestrator/) | `engineering-agent-orchestrator` | Investigate, implement, and verify changes with optional specialist roles. |
+| <img src="plugins/engineering-agent-orchestrator/assets/icon.svg" alt="" width="24" height="24"> [Engineering Agent Orchestrator](plugins/engineering-agent-orchestrator/) | `engineering-agent-orchestrator` | Coordinate software engineering tasks with optional research, implementation, and independent review roles. |
 | <img src="plugins/tauri-v2-desktop/assets/icon.svg" alt="" width="24" height="24"> [Tauri v2 Desktop](plugins/tauri-v2-desktop/) | `tauri-v2-desktop` | Build, test, upgrade, and package Tauri v2 desktop apps. |
 | <img src="plugins/browser-extension-debugger/assets/icon.svg" alt="" width="24" height="24"> [Browser Extension Debugger](plugins/browser-extension-debugger/) | `browser-extension-debugger` | Debug live extensions and WXT builds in Chrome, Edge, Firefox, and Safari on macOS. |
 
@@ -115,13 +115,17 @@ node scripts/install.mjs install --plugin PLUGIN_ID --host portable-agent-skills
 
 ## Install EAO role configuration
 
-`@oovz/eao` is the separate CLI for installing the Engineering Agent Orchestrator's Researcher, Engineer, and Verifier role files directly. Install the plugin through your coding agent to get the workflow skill. On Codex, use the CLI to add the optional specialist roles. The CLI requires Node.js 22 or later.
+Install [Engineering Agent Orchestrator](plugins/engineering-agent-orchestrator/) through your host for the main skill. In Codex, invoke it with `$engineering-agent-orchestrator`. The separate `@oovz/eao` CLI installs the Researcher, Engineer, and Verifier role files and requires Node.js 22 or later.
+
+For a published version, use the following command to add the roles in Codex.
 
 ```sh
-npx @oovz/eao install --host codex --scope user
+npx -y @oovz/eao codex
 ```
 
-See the [EAO CLI guide](tools/eao/README.md) for project and host options, model and reasoning settings, diagnostics, and upgrades.
+To try the local checkout before publication, run `npm run bundle:eao` followed by `node release-build/eao/package/bin/eao.mjs codex --dry-run`. Omit `--dry-run` to install.
+
+Codex uses the current session's provider for every role, including when you run a custom provider. See the [EAO CLI guide](tools/eao/README.md) for other hosts, model and reasoning settings, diagnostics, and upgrades.
 
 ## Documentation
 

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { parseDocument, stringify as stringifyYaml } from "yaml";
 import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
 import { CliError } from "./errors.mjs";
@@ -123,7 +124,8 @@ export function readRoleConfiguration(host, content, expectedRole) {
     if (parsed.model !== undefined && typeof parsed.model !== "string") throw new CliError("codex agent model must be a string.");
     if (parsed.model_reasoning_effort !== undefined && typeof parsed.model_reasoning_effort !== "string") throw new CliError("codex agent model_reasoning_effort must be a string.");
     const stored = validateStoredOverrides(host, parsed.model, parsed.model_reasoning_effort);
-    return { name: parsed.name, description, model: stored.model, reasoning: stored.reasoning };
+    return { name: parsed.name, description, model: stored.model, reasoning: stored.reasoning,
+      ...(Object.hasOwn(parsed, "model_provider") ? { hasProviderOverride: true } : {}) };
   }
   const { value } = parseFrontmatter(host, content);
   const description = requireText(host, "description", value.description);
@@ -144,7 +146,7 @@ export function readRoleConfiguration(host, content, expectedRole) {
   return { name, description, model: stored.model, reasoning: stored.reasoning };
 }
 
-export function applyRoleOverride(host, content, override) {
+function formatRole(host, content, override) {
   const selected = normalizeOverrideFields(host, override);
   if (host === "codex") {
     let parsed;
@@ -165,7 +167,7 @@ export function applyRoleOverride(host, content, override) {
 
   const { value, body } = parseFrontmatter(host, content);
   let { model, reasoning } = selected;
-  if (host === "opencode" && !override.reset) {
+  if (host === "opencode" && !override.reset && (model !== undefined || reasoning !== undefined)) {
     const requested = openCodeSelection(selected);
     const stored = openCodeSelection({ model: value.model, reasoning: value.variant });
     model = requested.model ?? stored.model;
@@ -186,18 +188,27 @@ export function applyRoleOverride(host, content, override) {
   return `---\n${frontmatter}\n---\n${body}`;
 }
 
-export function preserveRoleOverrides(host, currentContent, canonicalContent, expectedRole) {
+export function applyRoleOverride(host, content, override) {
+  const source = String(content);
+  const updated = formatRole(host, source, override);
+  return source.includes("\r\n") ? updated.replaceAll("\n", "\r\n") : updated;
+}
+
+function roleWithoutOverrides(host, content) {
+  const { value, body } = host === "codex"
+    ? { value: parseToml(String(content)) }
+    : parseFrontmatter(host, content);
+  delete value.model;
+  if (REASONING_FIELD[host]) delete value[REASONING_FIELD[host]];
+  return { value, body };
+}
+
+export function hasOnlyRoleOverrides(host, currentContent, canonicalContent, expectedRole) {
   try {
-    const current = readRoleConfiguration(host, currentContent, expectedRole);
-    const currentBase = applyRoleOverride(host, currentContent, { reset: true });
-    const canonicalBase = applyRoleOverride(host, canonicalContent, { reset: true });
-    if (currentBase !== canonicalBase) return null;
-    return applyRoleOverride(host, canonicalContent, {
-      ...(current.model !== undefined ? { model: current.model } : {}),
-      ...(current.reasoning !== undefined ? { reasoning: current.reasoning } : {}),
-    });
+    readRoleConfiguration(host, currentContent, expectedRole);
+    return isDeepStrictEqual(roleWithoutOverrides(host, currentContent), roleWithoutOverrides(host, canonicalContent));
   } catch (error) {
-    if (error instanceof CliError) return null;
+    if (error instanceof CliError) return false;
     throw error;
   }
 }

@@ -5,7 +5,7 @@ import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { CliError } from "./errors.mjs";
 import { HOST_CONFIG, ROLE_IDS, normalizeHome, normalizeHost, packagedRolePath, roleAgentRoot, roleFileName } from "./host-config.mjs";
-import { applyRoleOverride, preserveRoleOverrides, readRoleConfiguration, validateOverride } from "./model-config.mjs";
+import { applyRoleOverride, hasOnlyRoleOverrides, readRoleConfiguration, validateOverride } from "./model-config.mjs";
 
 const PACKAGE_NAME = "@oovz/eao";
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -14,9 +14,11 @@ const PACKAGE_VERSION = PACKAGE_MANIFEST.version;
 const PAYLOAD_ROOT = path.join(PACKAGE_ROOT, "payloads", "config");
 const PAYLOAD_MANIFEST_PATH = path.join(PACKAGE_ROOT, "payloads", "manifest.json");
 const HOSTS = Object.freeze(Object.keys(HOST_CONFIG));
+const ROLE_OPTIONS = ROLE_IDS.flatMap((role) => [`${role}-model`, `${role}-reasoning`]);
+const CODEX_PROVIDER_NOTE = "Codex roles currently share the parent session's provider (OpenAI or custom). Choose models served by that provider. Codex ignores model_provider in role files.";
 
 const COMMANDS = Object.freeze({
-  install: { values: ["host", "scope", "project"], flags: ["force", "dry-run", "json", "help"] },
+  install: { values: ["host", "scope", "project", ...ROLE_OPTIONS], flags: ["force", "dry-run", "json", "help"] },
   models: { values: ["host", "scope", "project", "role", "model", "reasoning"], flags: ["reset", "dry-run", "json", "help"] },
   doctor: { values: ["host", "project"], flags: ["json", "help"] },
 });
@@ -24,22 +26,52 @@ const COMMANDS = Object.freeze({
 function usage() {
   return `${PACKAGE_NAME} ${PACKAGE_VERSION}
 
-Install host-native subagent configuration. Plugin and skill acquisition is managed by each harness.
+Install the three EAO roles. Install the workflow skill separately through your host.
+
+Quick start (user scope):
+  eao codex
+  eao grok-build
+  eao oh-my-pi
 
 Usage:
-  eao install --host <host> [--scope <user|project>] [--project <path>] [--force] [--dry-run]
-  eao models configure --host <host> --role <role> [--model <id|inherit>] [--reasoning <value>]
-  eao models configure --host <host> --role <role> --reset
-  eao doctor [--host <all|host,...>] [--project <path>]
+  eao <host> [install options]
+  eao install --host <host> [install options]
+  eao models configure --host <host> --role <role> (--model <id|inherit> [--reasoning <value>] | --reset)
+  eao doctor [--host <all|host,...>] [--project <path>] [--json]
 
 Hosts:
   ${HOSTS.join(", ")}, grok-build (Agents Window, same files as cursor)
 
-Install replaces only the three EAO role files. Changed files require --force. Repeated installs of current files are safe.
-Model overrides are syntax-checked from local host schemas. Install and model configuration do not fetch model catalogs or invoke host commands.
---model inherit uses native host inheritance and preserves reasoning unless supplied; OpenCode does not support this option. --reset clears both overrides for every host.
-Doctor reads user and project role files and reports what it inspected; it does not verify that a host runs a model successfully.
+Install options:
+  --researcher-model <id> [--researcher-reasoning <value>]
+  --engineer-model <id>   [--engineer-reasoning <value>]
+  --verifier-model <id>   [--verifier-reasoning <value>]
+  --force                 Replace all three roles with packaged defaults
+
+Install and models configure accept --scope user|project, --project <path> (project scope),
+--dry-run and --json. Roles: ${ROLE_IDS.join(", ")}.
+Use --reset to clear a role's overrides. OpenCode requires provider/model and does not accept inherit.
+${CODEX_PROVIDER_NOTE}
+Doctor checks local files and syntax only. The host determines model availability and execution.
 `;
+}
+
+function installOverrides(options) {
+  const overrides = {};
+  for (const role of ROLE_IDS) {
+    const model = options[`${role}-model`];
+    const reasoning = options[`${role}-reasoning`];
+    if (model === undefined && reasoning === undefined) continue;
+    if (options.force) throw new CliError("--force restores packaged defaults. Configure roles separately after replacement.");
+    if (model === undefined) throw new CliError(`--${role}-reasoning requires --${role}-model.`);
+    try {
+      overrides[role] = validateOverride(options.host, { model, reasoning });
+    } catch (error) {
+      if (error instanceof CliError) throw new CliError(`${role}: ${error.message}`);
+      throw error;
+    }
+  }
+  return overrides;
 }
 
 function parseArgs(argv) {
@@ -48,11 +80,15 @@ function parseArgs(argv) {
   if (["--help", "-h"].includes(args[0])) return { command: "help", options: {} };
   if (["--version", "-v"].includes(args[0])) return { command: "version", options: {} };
   let command = args.shift();
+  if (HOSTS.includes(command) || command === "grok-build") {
+    args.unshift("--host", command);
+    command = "install";
+  }
   if (command === "models") {
     if (args.shift() !== "configure") throw new CliError("models requires the configure subcommand.");
   }
+  if (!Object.hasOwn(COMMANDS, command)) throw new CliError(`Unknown command: ${command}. Supported commands: install, models configure, doctor.`);
   const definition = COMMANDS[command];
-  if (!definition) throw new CliError(`Unknown command: ${command}. Supported commands: install, models configure, doctor.`);
   const options = {};
   while (args.length) {
     const token = args.shift();
@@ -66,7 +102,11 @@ function parseArgs(argv) {
       options[key] = true;
       continue;
     }
-    if (!definition.values.includes(key)) throw new CliError(`Unknown option for ${command}: --${key}`);
+    if (!definition.values.includes(key)) {
+      const provider = ["provider", "model-provider"].includes(key);
+      const hint = provider && options.host === "codex" ? ` ${CODEX_PROVIDER_NOTE}` : "";
+      throw new CliError(`Unknown option for ${command}: --${key}.${hint}`);
+    }
     const value = equal < 0 ? args.shift() : raw.slice(equal + 1);
     if (value === undefined || value.startsWith("--") || !value.trim()) throw new CliError(`Option --${key} requires a value.`);
     options[key] = value;
@@ -78,15 +118,16 @@ function parseArgs(argv) {
     if (!["user", "project"].includes(options.scope)) throw new CliError("--scope must be user or project.");
     if (options.project && options.scope !== "project") throw new CliError("--project requires --scope project.");
     options.project = path.resolve(options.project ?? process.cwd());
-    if (command === "models") {
+    if (command === "install") {
+      options.overrides = installOverrides(options);
+    } else {
       if (!ROLE_IDS.includes(options.role)) throw new CliError(`--role must be one of: ${ROLE_IDS.join(", ")}`);
       if (options.reset && (options.model !== undefined || options.reasoning !== undefined)) throw new CliError("--reset cannot be combined with --model or --reasoning.");
-      if (!options.reset && options.model === undefined && options.reasoning === undefined) throw new CliError("Supply --model, --reasoning, or --reset.");
+      if (!options.reset && options.model === undefined && options.reasoning === undefined) throw new CliError("Supply --model or --reset.");
       if (!options.reset) validateOverride(options.host, options);
     }
   } else {
     options.host = options.host === undefined || options.host === "all" ? HOSTS : [...new Set(options.host.split(",").map((item) => normalizeHost(item.trim())))];
-    if (typeof options.host === "string") options.host = [options.host];
     options.project = path.resolve(options.project ?? process.cwd());
   }
   return { command, options };
@@ -161,13 +202,29 @@ async function install(options) {
     const current = state === "file" ? await readFile(destination) : null;
     let content = file.content;
     if (current && !current.equals(file.content) && !options.force) {
-      const retained = preserveRoleOverrides(options.host, current, file.content, file.role);
-      if (retained === null) throw new CliError(`Role file already exists with different content: ${destination}. Review it, then rerun install with --force to replace this file.`, 1);
-      content = Buffer.from(retained, "utf8");
+      if (!hasOnlyRoleOverrides(options.host, current, file.content, file.role)) {
+        throw new CliError(`Role file already exists with different content: ${destination}. Review your edits and save any overrides before using --force. It resets all three roles in this scope to packaged defaults.`, 1);
+      }
+      content = current;
     }
-    planned.push({ ...file, content, destination, current });
+    const override = options.overrides?.[file.role];
+    if (override) {
+      // Untouched roles keep their original bytes. Check for lossy serialization before updating one.
+      if (current && applyRoleOverride(options.host, current, {}) !== current.toString("utf8")) {
+        throw new CliError(`Updating ${destination} would rewrite local comments or formatting. Review and edit this role directly.`, 1);
+      }
+      content = Buffer.from(applyRoleOverride(options.host, content, override), "utf8");
+    }
+    const config = readRoleConfiguration(options.host, content, file.role);
+    planned.push({ ...file, content, destination, current, config });
   }
-  const actions = planned.map((file) => ({ role: file.role, path: file.destination, action: file.current?.equals(file.content) ? "unchanged" : file.current ? "replace" : "create" }));
+  const actions = planned.map((file) => ({
+    role: file.role,
+    path: file.destination,
+    action: file.current?.equals(file.content) ? "unchanged" : file.current ? "replace" : "create",
+    model: file.config.model ?? null,
+    reasoning: file.config.reasoning ?? null,
+  }));
   if (!options["dry-run"]) {
     try { await mkdir(root, { recursive: true }); }
     catch (error) { throw new CliError(`Cannot create agent configuration directory ${root}: ${error.message}`, 1); }
@@ -226,7 +283,11 @@ async function inspectRoot(host, scope, project, env) {
     }
     try {
       const config = readRoleConfiguration(host, await readFile(file, "utf8"), role);
-      roles.push({ role, path: file, status: "valid", name: config.name, model: config.model ?? null, reasoning: config.reasoning ?? null });
+      roles.push({
+        role, path: file, status: "valid", name: config.name,
+        model: config.model ?? null, reasoning: config.reasoning ?? null,
+        ...(config.hasProviderOverride ? { hasProviderOverride: true } : {}),
+      });
     } catch (error) {
       roles.push({ role, path: file, status: "invalid", error: error.message });
     }
@@ -257,22 +318,27 @@ async function doctor(options) {
   return { command: "doctor", status, projectRoot: options.project, checked: "documented agent files and configuration syntax; model execution was not checked", hosts: reports };
 }
 
+function modelDetails(item) {
+  return `${item.model ? `, model ${item.model}` : ""}${item.reasoning ? `, reasoning ${item.reasoning}` : ""}`;
+}
+
 function printResult(result, jsonOutput) {
   if (jsonOutput) { process.stdout.write(`${JSON.stringify(result, null, 2)}\n`); return; }
+  for (const warning of result.warnings ?? []) process.stderr.write(`Warning: ${warning}\n`);
   if (result.command === "install") {
     process.stdout.write(`${result.status}: ${result.host}/${result.scope} at ${result.root}\n`);
-    for (const file of result.actions) process.stdout.write(`- ${file.action} ${file.path}\n`);
+    for (const file of result.actions) process.stdout.write(`- ${file.action} ${file.path}${modelDetails(file)}\n`);
   } else if (result.command === "models configure") {
-    process.stdout.write(`${result.status}: ${result.host}/${result.scope}/${result.role} at ${result.path}\n`);
+    process.stdout.write(`${result.status}: ${result.host}/${result.scope}/${result.role} at ${result.path}${modelDetails(result.current)}\n`);
   } else {
     for (const host of result.hosts) {
       process.stdout.write(`${host.status}: ${host.host}\n`);
       for (const inventory of [host.user, host.project]) {
         for (const item of inventory.roles) {
           const details = item.status === "valid"
-            ? `, name ${item.name}${item.model ? `, model ${item.model}` : ""}${item.reasoning ? `, reasoning ${item.reasoning}` : ""}`
+            ? `, name ${item.name}${modelDetails(item)}`
             : item.error ? `, ${item.error}` : "";
-          process.stdout.write(`- ${inventory.scope}/${item.role}: ${item.status} at ${item.path}${details}\n`);
+          process.stdout.write(`- ${inventory.scope}/${item.role}: ${item.status} at ${item.path}${details}${item.hasProviderOverride ? ", ignored model_provider" : ""}\n`);
         }
       }
       if (host.duplicates.length) process.stdout.write(`Duplicate roles: ${host.duplicates.join(", ")}\n`);
@@ -293,6 +359,10 @@ export async function main(argv = process.argv.slice(2)) {
       : parsed.command === "models"
         ? await configureModel(options)
         : await doctor(options);
+    const codexSelection = result.host === "codex" && (result.command === "install" || result.current.model || result.current.hasProviderOverride);
+    const codexInventory = result.hosts?.some((host) => host.host === "codex" &&
+      [...host.user.roles, ...host.project.roles].some((role) => role.model || role.hasProviderOverride));
+    if (codexSelection || codexInventory) result.warnings = [CODEX_PROVIDER_NOTE];
     printResult(result, options.json === true);
     return result.status === "invalid" ? 1 : 0;
   } catch (error) {
