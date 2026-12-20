@@ -1,7 +1,7 @@
 {
   "name": "engineering-agent-orchestrator",
   "version": "0.16.0",
-  "description": "Direct engineering ownership with optional research, implementation, and independent verification specialists.",
+  "description": "Coordinate software engineering with optional Researcher, Engineer, and Verifier subagents.",
   "author": {
     "name": "Otto"
   },

@@ -4,42 +4,42 @@ Select verification from the accepted outcome and consequences of failure. The i
 
 ## Pin the complete candidate
 
-Before a change review, identify the accepted scope, baseline, and candidate kind: committed range, staged snapshot, or current implementation. Resolve named refs to SHAs and record them once. Use the task's recorded starting revision for a local implementation review; for a branch review using merge-base semantics, resolve the requested ref and pin `git merge-base <resolved-ref-sha> HEAD`. Ask only when the intended baseline remains materially ambiguous.
+For a change review, establish the requested scope and keep the candidate stable. A design review can use a specific proposal or specification. For a Git review, resolve the relevant refs once. Recording the comparison baseline does not require a baseline test run.
 
-For a current implementation review, collect:
+| Requested scope | What to inspect |
+|---|---|
+| Committed range | The two pinned endpoints. Use the merge base only when the requested comparison calls for it. |
+| Staged changes | The index against the agreed baseline. Distinguish tests of the working tree from tests of the index. |
+| Current implementation | The final working tree against the agreed starting revision, including intended untracked files. Use the initial status and diff to separate pre-existing edits. |
 
-```text
+For a working-tree review, the following commands cover common gaps. Substitute the pinned baseline and relevant paths. Reuse available evidence.
+
+```sh
 git status --short
 git diff --binary <baseline-sha> -- <included-paths>
-git diff --cached --binary <baseline-sha> -- <included-paths>
-git diff --binary -- <included-paths>
 git ls-files --others --exclude-standard -- <included-paths>
 ```
 
-Replace placeholders with the pinned SHA and explicit task paths. The first diff shows the final tracked working-tree state against the baseline. The cached and unstaged diffs expose differences between that state and the index; they are evidence of candidate composition, not patches to concatenate. Inspect the intended new files returned by `ls-files`, including their contents. Account explicitly for intended ignored artifacts, binary files, or submodule changes when present. A commit-only `git diff <ref>...HEAD` cannot cover this candidate; see the [Git diff forms](https://git-scm.com/docs/git-diff).
+Inspect the contents of intended new files. Account for relevant ignored artifacts, binaries, and submodule changes. If staged and unstaged versions differ, use `git diff --cached <baseline-sha>` and `git diff` to distinguish them. The working-tree comparison already includes the net tracked change. An empty committed diff can still leave an entire implementation to review.
 
-Compare with the initial status/diff to distinguish task changes from pre-existing work. Exclude unrelated edits from findings and delivery; if ownership overlaps within a file, identify the intended hunks without discarding the surrounding context needed to review behavior. Surface an unresolved scope ambiguity before accepting the review.
-
-Keep writers paused during review or provide an immutable snapshot in an authorized isolated location. Record baseline and candidate identity, included paths/new files, and exclusions. Check that the candidate is unchanged before accepting findings. After repairs, identify the updated candidate and recheck named findings and affected behavior; broaden review when the change or remaining concern supplies a concrete reason. A staged-only review covers the index; validation against a differing working tree must be labeled separately.
+Pause writes to the candidate or review an isolated snapshot. Identify included changes and exclusions when other work overlaps. Resolve material uncertainty about the review scope before issuing a verdict. If the candidate changes, check which findings and results still apply.
 
 ## Independent verification
 
-Use Verifier for an explicit request, consequential security/data-loss/migration risk, disputed acceptance, or a candidate near the model's demonstrated capability limits. Routine changes with decisive checks can complete directly. Independence is a separate context and evidence derivation; using a different model is optional and does not itself establish correctness.
+Give the Verifier the agreed behavior, relevant support limits, policies, candidate identity, and observed checks. Use a separate context and let it derive its own checks. A different model is optional. Report a missing independent context as a limitation.
 
-Give the verifier accepted behavior and its established limitations, relevant policies, changed paths, candidate identity or diff baseline, and observed checks. Ask it to derive checks and seek counterexamples. Use one focused review of a coherent candidate by default; add earlier design review for consequential irreversible choices or milestone reviews for independently risky boundaries. A selected workflow's review can satisfy the corresponding EAO review need while preserving its required axes and independence.
+Match the assessment to the assignment.
 
-Supported purposes:
+- **Acceptance** checks observable behavior and consequential failure paths.
+- **Review** looks for reachable defects and evaluates test quality.
+- **Design challenge** tests an important assumption before committing to a consequential choice.
+- **Closure** rechecks named findings and the effects of the repair.
 
-- **acceptance:** check observable behavior and material failure paths;
-- **review:** seek reachable defects in correctness, security, data integrity, scope, and test quality;
-- **design-challenge:** challenge a consequential decision before implementation;
-- **closure:** recheck named findings on the changed candidate.
-
-Verifier inspects files and runs validation within authority, retaining large logs as artifacts. It leaves production and test files unchanged; missing or defective tests become findings for the implementation owner. Findings identify severity, affected requirement or invariant, a condition reachable through supported use or a relevant boundary, location or reproduction, evidence, and practical consequence. Evaluate security findings against the actual trust boundary.
+The Verifier runs authorized checks while leaving the candidate and tests unchanged. It returns all findings, including test gaps, to the primary agent. Count a selected workflow's independent review when it covers the same candidate and criteria.
 
 ## Disposition findings
 
-Preserve the reviewer's evidence and original assessment, including separate Standards and Spec reports when selected. The primary agent determines required action under the accepted task, recording its disposition separately:
+Preserve the original assessment and each requested review criterion. The primary agent records its decision separately.
 
 | Finding | Treatment |
 |---|---|
@@ -52,18 +52,18 @@ A clean review is a valid outcome. Accepted limitations require an established d
 
 ## Code and test quality
 
-Assess the implementation's responsibilities, interfaces, and reuse of existing code against the accepted scope. Apply [engineering](engineering.md) when assessing validation. Check both missing evidence and unnecessary new tests:
+Assess the implementation's responsibilities, interfaces, and reuse of existing code against the accepted scope. Apply [engineering](engineering.md) when assessing validation. Check both missing evidence and unnecessary new tests.
 
 - Identify changed behavior or material failure paths that existing checks do not cover.
 - Ask which plausible broken implementation each new test would reject. Challenge assertions that would still pass that implementation, expected results copied from production logic, and mocks that replace the claimed behavior.
 - Check whether new cases add a distinct failure signal or improve diagnosis or reliability. Adequate existing coverage can be reused.
 - Reject tests that merely preserve documentation wording, incidental formatting, or copied settings. Exercise configuration through its supported consumer. Exact assertions need an independently established machine contract; the current text alone is insufficient.
 
-Report actionable findings and their practical consequences to the implementation owner. Keep remediation within the assigned scope; a weak existing test does not authorize broad suite cleanup or removal of reference contracts. This assessment is part of the selected review route and does not require a separate reviewer for every edit.
+The primary agent sends required fixes and their practical consequences to the implementation owner. Keep remediation within the assigned scope. A weak existing test does not authorize broad suite cleanup or removal of reference contracts.
 
 ## Failure and repair
 
-Classify the failure before editing: production defect, test defect, environment issue, or contract/design ambiguity. Establish a causal hypothesis and the smallest decisive reproduction or diagnostic check. The implementation owner repairs within scope and reruns that check plus affected broader validation.
+Determine whether a failure comes from the implementation, test, environment, or an unresolved contract. Establish a causal hypothesis and the smallest decisive reproduction or diagnostic check. The implementation owner repairs within scope and reruns that check plus affected broader validation.
 
 Compare each attempt with previous evidence. A narrowed causal chain, rejected hypothesis, changed reproduction, or newly passing requirement is progress. When attempts repeat without progress, stop varying the same fix and reassess the model or design. Use a fresh investigation when it can resolve uncertainty. Set explicit limits for costly or risky experiments. Continue useful, authorized diagnosis while new evidence supports the next attempt.
 
@@ -71,6 +71,6 @@ Keep valid tests intact. Changes to accepted behavior, support, destructive acti
 
 ## Completion evidence
 
-Inspect the final candidate and run repository-required checks plus the selected workflow's applicable gates under [workflow composition](workflow-composition.md#preserve-gates-and-authority). Choose additional evidence using [engineering](engineering.md#evidence-by-deliverable). After sufficient evidence, stop redundant reruns; a subsequent edit or new concern may require another check.
+For each material claim, distinguish checks you ran from applicable results you reused and evidence still missing. Confirm the intended tests ran and the underlying command completed. A wrapper can exit successfully while a nested job is still running.
 
-Report exact commands and terminal results, accepted criteria coverage, and limitations. Distinguish local structural/schema checks, actual behavioral agent runs, native host execution, and release/production acceptance. Material unresolved findings block an unqualified completion claim.
+Apply [deliverable-specific checks](engineering.md#evidence-by-deliverable) to the integrated result. When a [selected workflow](workflow-composition.md#preserve-gates-and-authority) requires additional gates, account for them explicitly. Report the exact checks, terminal results, and remaining gaps. Distinguish local validation, agent behavior, native host execution, and release acceptance.

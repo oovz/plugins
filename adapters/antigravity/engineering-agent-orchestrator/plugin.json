@@ -1,4 +1,4 @@
 {
   "name": "engineering-agent-orchestrator",
-  "description": "Direct engineering ownership with optional research, implementation, and independent verification specialists."
+  "description": "Coordinate software engineering with optional Researcher, Engineer, and Verifier subagents."
 }

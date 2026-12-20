@@ -1,4 +1,4 @@
 interface:
   display_name: "Engineering Agent Orchestrator"
-  short_description: "Own engineering work directly with optional specialists"
-  default_prompt: "Use $engineering-agent-orchestrator for this engineering task. Carry coherent work through implementation and validation directly. Preserve a viable supplied plan and delegate only when bounded parallelism, specialization, or independent verification improves the result."
+  short_description: "Coordinate software engineering and independent review"
+  default_prompt: "Use $engineering-agent-orchestrator for this software engineering task. Coordinate independent work and verify the requested outcome."

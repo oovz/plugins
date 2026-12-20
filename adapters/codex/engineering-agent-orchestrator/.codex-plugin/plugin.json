@@ -1,7 +1,7 @@
 {
   "name": "engineering-agent-orchestrator",
   "version": "0.16.0",
-  "description": "Direct engineering ownership with optional research, implementation, and independent verification specialists.",
+  "description": "Coordinate software engineering with optional Researcher, Engineer, and Verifier subagents.",
   "author": {
     "name": "Otto",
     "url": "https://github.com/oovz/plugins"
@@ -21,8 +21,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Engineering Agent Orchestrator",
-    "shortDescription": "Direct engineering ownershi...",
-    "longDescription": "Direct engineering ownership with optional research, implementation, and independent verification specialists.",
+    "shortDescription": "Coordinate software engineering and independent review",
+    "longDescription": "Coordinate software engineering with optional Researcher, Engineer, and Verifier subagents.",
     "developerName": "Otto",
     "category": "Productivity",
     "capabilities": [

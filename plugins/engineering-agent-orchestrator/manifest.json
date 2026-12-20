@@ -4,7 +4,8 @@
   "id": "engineering-agent-orchestrator",
   "version": "0.16.0",
   "displayName": "Engineering Agent Orchestrator",
-  "description": "Direct engineering ownership with optional research, implementation, and independent verification specialists.",
+  "description": "Coordinate software engineering with optional Researcher, Engineer, and Verifier subagents.",
+  "shortDescription": "Coordinate software engineering and independent review",
   "license": "MIT",
   "author": {
     "name": "Otto",
@@ -28,7 +29,7 @@
       {
         "id": "researcher",
         "path": "agents/researcher.md",
-        "description": "Investigates a bounded question using repository, runtime, and primary-source evidence.",
+        "description": "Investigate software behavior, test competing explanations, or compare technical options using project and primary-source evidence.",
         "workspace": "read-only",
         "shell": true,
         "external": true,
@@ -43,7 +44,7 @@
       {
         "id": "engineer",
         "path": "agents/engineer.md",
-        "description": "Implements or authors a bounded engineering deliverable with settled decisions and validation appropriate to its accepted outcome.",
+        "description": "Produce a software engineering deliverable and validate it, including code, tests, specifications, assets, or release preparation.",
         "workspace": "workspace-write",
         "shell": true,
         "external": false,
@@ -58,7 +59,7 @@
       {
         "id": "verifier",
         "path": "agents/verifier.md",
-        "description": "Independently challenges a design or candidate using acceptance checks and evidence-backed findings.",
+        "description": "Independently review a design or change, verify acceptance criteria, or recheck reported defects without editing the candidate.",
         "workspace": "read-only",
         "shell": true,
         "external": false,

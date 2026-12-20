@@ -1,47 +1,23 @@
-# Composing delivery workflows
+# Combining EAO with another workflow
 
-Use this reference when another selected skill or supplied procedure organizes the task. The selected workflow owns its interview, spec, tickets, implementation sequence, review criteria, and requested deliverable. EAO supplies execution discipline. Apply the user's accepted scope and repository policies to both.
+Use the selected procedure for the work the user requested. Read its actual instructions for the deliverables, decision points, order of operations, and required checks. The primary agent coordinates assignments across both skills. Count work already assigned by the selected procedure toward the same outcome.
 
-## Preserve accepted decisions
+## Preserve decisions across handoffs
 
-Carry accepted behavior, supported callers and environments, intentional limitations, deferred capabilities, and agreed verification through specifications, tickets, delegation, review, and resumed sessions. Use the existing authoritative specification, ticket, or decision record; include only the constraints relevant to the slice and a short excerpt when the recipient may lack its context.
+Carry agreed behavior, support limits, deferred capabilities, and verification commitments into each affected specification, ticket, assignment, and review. Reuse the authoritative document or pass a short excerpt when a recipient lacks access.
 
-Measure completeness against the accepted increment. A workflow transition preserves settled decisions. Reopen one when new evidence changes its consequences, reveals a contradiction, or shows that planned evidence cannot establish the accepted outcome. Explicitly deferred capabilities remain deferred until that decision changes.
+For example, if a specification covers one named configuration file and defers directory discovery, keep that boundary when splitting tickets. A later request to cover every branch applies to the accepted scope. A newly discovered violation of the file access policy still warrants investigation.
 
-## Keep transitions with the primary agent
-
-The primary agent runs the overall workflow and dispatches only bounded slices. An Engineer receives implementation or artifact authoring and its immediate validation, then returns results. A Verifier receives a design or stable candidate and review criteria, then returns findings. A specialist asked to start a peer, invoke an orchestrating review skill, publish, or declare overall completion returns that pending step to the primary agent.
-
-When a selected review calls for separate standards and spec checks, the primary agent can assign those checks as separate bounded reviews. Each reviewer derives findings from its assigned criteria and the same candidate. Preserve explicitly required independence; disclose when the host cannot supply it.
-
-## Matt Pocock workflow composition
-
-Apply these standing EAO adaptations when composing with `mattpocock/skills`. Preserve the selected workflow's artifacts and user decision checkpoints, reusing approval already given for the same decision.
-
-- **Grilling:** explore decisions needed for the accepted increment. Explicit support limits and deferrals close those branches unless new evidence warrants reopening them. Confirm shared understanding at the workflow's checkpoint.
-- **Specification:** cover accepted behavior and relevant failure semantics. Use stable public interfaces at the lowest reliable verification layer, reusing approved seams. Add higher-level checks for integration boundaries that lower-level evidence cannot establish. This adapts `to-spec`'s preference for the highest possible seam; use artifact evidence for non-executable deliverables. Resolve materially new testing decisions through the selected workflow.
-- **Ticketing:** produce independently useful outcomes through the layers relevant to each deliverable. Carry accepted limits and required evidence into each ticket and preserve the breakdown approval checkpoint.
-- **Implementation:** apply TDD and language-specific checks where they establish executable behavior. Select evidence for configuration, CI, deployment preparation, design, and documentation using [engineering](engineering.md), with gate applicability as below.
-- **Review:** retain the selected axes, their independence, and their original assessments. The primary agent separately dispositions findings against the accepted task using [verification](verification.md). The selected review satisfies the corresponding EAO review need; add another review for a distinct requirement or consequential gap.
-
-## Adapt the candidate before dispatching review
-
-For a workflow such as `mattpocock/skills`' `implement` → `code-review` → commit, make the review input explicit before invoking the review procedure:
-
-> Review the intended implementation against the pinned baseline, including staged, unstaged, and intended new files. Apply the selected standards and spec criteria to this complete candidate. Use the supplied candidate in place of a commit-only diff or its empty-diff early exit. Return findings to the primary agent before commit.
-
-Prepare that input using [verification](verification.md). A review procedure that compares only `<fixed-point>...HEAD` omits uncommitted work. An empty committed diff is therefore insufficient to conclude there is nothing to review. Supply the baseline SHA, included paths and new-file contents, excluded unrelated changes, and candidate location to every review axis. Inspect the review's reported coverage before accepting it.
-
-This is an explicit EAO-side adaptation for review of the current implementation; upstream skill files remain unchanged. For a user-requested committed-only review, preserve that scope. If a review tool only accepts commits, use an authorized isolated snapshot or another review route that can inspect the complete candidate, and report any remaining coverage limit.
+Revisit a settled decision when requirements change, fresh evidence changes the tradeoff, or commitments conflict. Use the selected workflow's decision points for genuinely open choices. Present material tradeoffs to the decision owner with a recommendation.
 
 ## Preserve gates and authority
 
-Identify the selected workflow's applicable checks and completion boundary. For executable changes, run accepted repository and workflow gates even when existing coverage justifies zero new tests. Choose additional checks according to changed behavior and remaining evidence gaps.
+Apply a selected skill to the specialist's assigned deliverable and immediate checks. If it calls for another agent, review, commit, or release, return that pending transition to the primary agent. The primary agent reuses existing authorization and pauses only actions that need a further decision.
 
-For standalone design and documentation, use accepted artifact-specific evidence in place of the code-specific TDD, typecheck, and full-suite loop. Run a full build or test suite when an explicit repository or release gate requires it, or when needed to establish affected executable behavior. This is a standing EAO composition adaptation; routine application within accepted scope needs no new permission exchange.
+Use [engineering evidence](engineering.md#evidence-by-deliverable) appropriate to the deliverable. For standalone design or documentation, check scenarios, references, and examples. Preserve explicit repository, release, and workflow requirements, including checks for affected executable behavior. Replacing a required full suite with local checks and later CI needs an applicable project policy or a decision from the authorized owner.
 
-A large repository alone does not waive a required gate. Use an affected-only local gate with broader CI only when accepted project policy or a user decision permits that arrangement, and report pending CI separately.
+## Match the review to the candidate
 
-Keep local validation, reviewed changes, commits, PRs, and publication distinct. Reuse authorization already supplied by the request or accepted plan. Ask only for missing authority before a consequential action, while continuing independent authorized work.
+Check the selected procedure's comparison against the [requested review scope](verification.md#pin-the-complete-candidate). For a committed range, stay within the pinned endpoints. For a working-tree review, include intended staged, unstaged, and new files. If a commit-only tool misses some of that work, supply a stable snapshot or use a review method that can inspect the missing changes. Report any coverage gap.
 
-After fixes or integration, validate the final candidate and recheck affected findings. Finish the selected workflow only when its required artifacts and gates have observed evidence or the decision owner has explicitly accepted a limitation.
+Retain separate review criteria, original assessments, and required independence. The primary agent determines which findings require action against the accepted scope. A qualifying review satisfies the corresponding EAO requirement. After fixes, recheck affected findings and validate the final integrated result.

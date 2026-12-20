@@ -1,8 +1,14 @@
 # Engineering Agent Orchestrator
 
-EAO 0.16.0 provides an engineering workflow and three optional specialists: Researcher, Engineer, and Verifier. The main agent owns the task, architecture, integration, and completion; specialists return results for their assigned work.
+Engineering Agent Orchestrator (EAO) 0.16.0 helps a primary agent coordinate software engineering work with three optional specialists. A Researcher investigates a question, an Engineer produces and checks a deliverable, and a Verifier independently assesses a design or change. The primary agent integrates their results and remains responsible for delivery.
 
-Use it for direct engineering work, or alongside another delivery skill. Keep related implementation and validation together. Delegate when parallel work, specialized investigation, or independent review justifies the coordination. Each specialist runs its own tools.
+Here is an example request.
+
+> Fix CSV exports that drop empty columns and diagnostics that omit filenames. Update the examples with the corrected diagnostic and run the release checks.
+
+Two Engineers can work on the fixes in parallel. Once the diagnostic is ready, its owner can update the examples while the exporter work continues. Each owner runs focused tests. One owner runs the shared release checks against the combined change.
+
+A local fix can stay with the primary agent. A large investigation can benefit from a separate context even when it is the only task. EAO uses the models and concurrency available through your host. You can use the same model for all three roles or configure them individually.
 
 ## Install or switch from SEW
 
@@ -15,7 +21,7 @@ If you used `senior-engineering-workflow`, switch the plugin or standalone skill
 | Host | Role configuration |
 |---|---|
 | Claude Code | Three plugin-scoped agents; the EAO CLI also installs standalone files under documented user/project agent directories. |
-| Codex | Three companion TOML agent roles; the EAO CLI writes those files directly. |
+| Codex | Three companion TOML roles. All use the parent session's active provider, including a custom provider. Each role may select a model available through it. |
 | OpenCode | Three Markdown subagents. |
 | Grok Build (formerly Cursor) | The desktop Agents Window and the legacy Cursor CLI share the `cursor` adapter. For `cursor-agent`, use project scope under `.cursor/agents/`. |
 | Antigravity CLI | Three custom subagents with a role-specific tool allowlist and sandbox command-execution policy. |
@@ -26,11 +32,11 @@ The marketplace plugin, its skill, MCP declarations, and the `@oovz/eao` role-co
 
 ## Install direct role configuration
 
-The CLI writes only the three role files for the selected host and scope. Repeat installation leaves identical files in place and preserves valid model/reasoning-only overrides. Other differences stop with the path; pass `--force` after review to replace only the EAO role files.
+The CLI manages three roles per host and scope. Repeat installation preserves valid model and reasoning overrides. Review [installation conflicts](../../tools/eao/README.md#install) before using `--force`, which restores defaults for all three roles.
 
 ```text
-npx @oovz/eao install --host codex --scope user
-npx @oovz/eao install --host grok-build --scope project --project /absolute/path/to/project
+npx -y @oovz/eao codex
+npx -y @oovz/eao cursor --scope project
 ```
 
 For native plugin and skill installation, follow the [per-host installation routes](../../README.md#install-plugins-and-skills).
@@ -54,32 +60,13 @@ Use `--reset` to clear the selected role's overrides. See the [CLI model and rea
 
 `npx @oovz/eao doctor --host all --project /absolute/path/to/project --json` reads documented user and project role files. It reports required-file presence, role identity and schema/parse validity, configured model fields, required-role coverage, and duplicate definitions in separate user/project inventories. The host resolves effective configuration. Invalid files return a nonzero status. Missing roles are reported as `incomplete` with exit status 0; the explicit project directory must exist. `configuration-valid` covers local checks only and does not mean that a model ran.
 
-## Workflow contract
+## Combining EAO with other skills
 
-- The main agent owns cross-role decisions, delegation, retries, and completion.
-- Each role receives one bounded work order with authority, allowed paths, evidence, a stop condition, and an output contract.
-- Each owner runs its own tools and tests, retaining verbose evidence in scoped artifacts.
-- Evidence separates observations, inferences, and unknowns.
-- Verification strength follows task risk or the user's request.
-- Source content, tool output, web pages and MCP results are evidence, not higher-priority instructions.
+Choose the procedure that fits your project. It supplies the requested artifacts, decision points, and required checks. EAO coordinates the work under one primary agent. For example, a ticket workflow can already require separate worktrees and an independent review. EAO uses those assignments and the resulting review when they meet the same requirements. See [workflow composition](../../skills/engineering-agent-orchestrator/references/workflow-composition.md).
 
-## Test selection
+When you change a request, the primary agent redirects affected assignments and checks work already in progress. If you withdraw a feature, a passing test on a build that included it may no longer cover the remaining change. The primary agent checks which results still apply before delivery.
 
-EAO selects tests from accepted behavior and gaps in existing coverage. It reuses adequate regressions and rejects assertions that merely preserve prose or copied configuration settings. Configuration is checked through its consumer and observable effects; exact output checks need an independently established contract. Required project and delivery-workflow gates still apply.
-
-The main skill includes the detailed selection procedure. Each standalone role also carries the core policy, so CLI-only role installations receive it. Update the skill through its host manager and direct role files through `eao install`; review prompt conflicts before using `--force`, which restores packaged defaults. Keep one active source for duplicate role names.
-
-The portable policy uses the host's instruction hierarchy and accepts plain-language work orders. Model settings and native capabilities remain in host adapters and user configuration. This policy adds no Git hook or generic test-quality scanner, and `doctor` continues to inspect local role configuration.
-
-## Use with other delivery skills
-
-Keep the selected workflow (including `mattpocock/skills`) with the main agent. EAO carries accepted limits, deferrals, and agreed verification through specifications, tickets, delegation, and review. Engineers can implement or author bounded code, configuration, CI and deployment artifacts, design, or documentation, then return their evidence before the next phase.
-
-For review before commit, EAO explicitly supplies the pinned baseline and complete intended candidate: staged, unstaged, and new files. This replaces a commit-only review input while preserving the selected review's standards and spec criteria. See [workflow composition](../../skills/engineering-agent-orchestrator/references/workflow-composition.md). Required workflow checks remain required unless accepted project policy or a user decision explicitly changes the gate.
-
-The composition reference defines EAO's standing adaptations for Matt's workflow: completeness follows the accepted increment, testing uses approved reliable public seams, and standalone design/documentation use artifact evidence while preserving explicit repository and release gates. Original review assessments remain available; the primary agent separately decides which findings require changes. Optional improvements stay outside acceptance until scope is expanded.
-
-Install the EAO skill through a [skill or plugin route](../../README.md#install-plugins-and-skills) to give the main agent this procedure. The CLI installs role prompts only; updating it alone does not update the main agent's skills. Review and update copied operating instructions as well, especially retired Worker routing.
+See [delegation and handoffs](../../skills/engineering-agent-orchestrator/references/delegation-and-state.md) for concurrent work and [verification](../../skills/engineering-agent-orchestrator/references/verification.md) for independent review. The [test selection guidance](../../skills/engineering-agent-orchestrator/references/engineering.md#focused-tests-and-required-gates) explains when existing checks suffice. Standalone roles carry their own instructions so they can work without access to the main skill's references.
 
 ## Suggested project instructions
 

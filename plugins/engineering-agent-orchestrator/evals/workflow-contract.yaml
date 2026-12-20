@@ -1,14 +1,14 @@
 schema_version: "3.0.0"
 contract_id: engineering-agent-orchestrator
-contract_version: "3.2.0"
-profile: engineering-delivery-v3
-description: Reference policy for direct engineering ownership and optional specialists; reviewed alongside the skill and role instructions.
+contract_version: "3.3.0"
+description: Software engineering delegation, integration, and evidence for the requested deliverable.
 
 controller:
   kind: primary_engineering_owner
   is_leaf_role: false
   responsibilities:
     - accepted scope and user decisions
+    - active outcomes, dependencies, execution ownership, and result validity
     - architecture and integration
     - proportionate delegation and verification
     - evidence-based iteration and completion
@@ -33,7 +33,7 @@ leaf_roles:
     may_write_production_files: true
     may_write_test_files: true
     runs_own_tools: true
-    deliverables: [code, configuration, ci, deployment_artifacts, design, documentation]
+    deliverables: [code, tests, assets, configuration, ci, deployment_artifacts, design, specifications, documentation]
   verifier:
     logical_agent_id: verifier
     is_leaf: true
@@ -44,16 +44,21 @@ leaf_roles:
     runs_own_tools: true
 
 execution:
-  default: direct
+  owner_selection: per_ready_item_across_current_work
+  routing_inputs: [dependencies, context_isolation, competing_work, verification_needs, coordination_cost, host_capabilities]
+  model_settings: user_selected_or_host_defaults
   preserve_viable_supplied_plan: true
   implementation_owns_immediate_validation: true
   concurrent_writers_require_disjoint_ownership_or_isolation: true
+  newly_ready_assignments: start_as_prerequisites_and_capacity_allow
+  shared_checks: one_owner_per_check_with_reusable_results
   integrated_candidate_requires_validation: true
   inquiries_and_reviews_are_read_only: true
+  design_approval_alone_authorizes_implementation_or_publication: false
   selected_workflow_transitions_owned_by: controller
   selected_workflow_gates: preserve_unless_explicitly_adapted
   accepted_decisions_survive_workflow_transitions: true
-  reopen_decisions_for: new_evidence_changing_consequences_contradictions_or_evidence_gaps
+  reopen_decisions_for: changed_requirements_material_new_evidence_or_conflicting_commitments
   additional_mechanisms_require: accepted_requirement_supported_path_failure_or_relevant_boundary
   additional_failure_handling_requires: existing_failure_behavior_is_inadequate
   established_internal_invariants: rely_unless_evidence_shows_bypass_or_invalid_assumption
@@ -61,28 +66,36 @@ execution:
 context:
   advertised_capacity_is_not_a_routing_threshold: true
   retain_relevant_connected_evidence: true
+  primary_retains: current_requirements_decisions_dependencies_owners_and_completion_status
+  specialist_returns: decisions_assumptions_interface_impacts_checks_and_evidence_locations
   verbose_output: scoped_artifacts_and_targeted_retrieval
-  durable_state_trigger: likely_interruption_or_session_boundary
   summaries_retain_evidence_locations: true
 
 delegation:
   availability_is_not_a_trigger: true
   inline_execution_is_first_class: true
-  required_work_order: references/delegation-and-state.md
+  role_instances: as_needed_within_host_limits
+  isolated_assignment_can_be_sequential: true
+  guidance: references/delegation-and-state.md
   specialist_may_invoke_agents: false
   benefit_must_justify_coordination_cost: true
-  minimum_specialist_packet:
+  handoff_content_as_applicable:
     - objective_and_acceptance
     - scope_and_authority
     - applicable_policies_and_authorized_skills
     - relevant_context
     - checks_and_stop_conditions
     - evidence_and_limitations_return
-  identifiers: when_needed_for_concurrent_or_resumable_work
-  work_order_format: plain_language_or_structured
+  work_order_format: plain_language_suffices
   policy_handoff: relevant_reference_or_excerpt_when_not_inherited
   decision_handoff: authoritative_source_with_relevant_limits_deferrals_and_agreed_evidence
   instruction_authority: host_hierarchy_and_applicable_user_or_host_authorized_guidance
+
+follow_ups:
+  ownership: reuse_for_related_work_when_supported_or_pass_relevant_evidence_to_new_owner
+  pending_prerequisites: advance_unaffected_ready_work
+  superseded_work: exclude_stale_results_and_reconcile_shared_edits_before_validation
+  overlapping_reassignment_requires: previous_writer_stopped_and_current_state_checked
 
 runtime_permissions:
   canonical_policy: inherit
@@ -97,15 +110,17 @@ verification:
   independent_when:
     - explicitly_requested
     - consequential_security_data_loss_or_migration_risk
-    - uncertain_acceptance_or_demonstrated_capability_limit
+    - materially_uncertain_acceptance
   independent_checks_derive_from: accepted_behavior_and_material_risk
   unavailable_required_independence: disclose_limitation
   verifier_preserves_candidate: true
   change_review_requires: pinned_baseline_and_stable_scoped_candidate
-  precommit_candidate_includes: [staged, unstaged, intended_new_files]
+  working_tree_candidate_includes: [staged, unstaged, intended_new_files]
   validation_evidence_identifies: actual_candidate_checked
   test_selection: accepted_behavior_credible_failures_and_coverage_gaps
   reuse_adequate_checks: true
+  evidence_requires: relevant_behavior_exercised_on_applicable_candidate_and_inputs
+  baseline_run: required_gate_or_specific_comparison_or_diagnosis
   prose_and_copied_settings_assertions: reject_incidental_representation_checks
   configuration_evidence: supported_consumer_and_observable_effects
   exact_assertions_require: independently_established_machine_contract
@@ -139,6 +154,8 @@ long_running_operations:
 
 completion:
   observed_evidence_required: true
+  current_required_assignments_resolved: true
+  integrated_results_match_current_requirements_and_dependencies: true
   final_diff_review_required: true
   unrun_checks_may_not_be_reported_as_passed: true
   material_findings_require_resolution_or_explicit_acceptance: true

@@ -10,7 +10,7 @@
     {
       "name": "engineering-agent-orchestrator",
       "source": "./adapters/claude-code/engineering-agent-orchestrator",
-      "description": "Direct engineering ownership with optional research, implementation, and independent verification specialists.",
+      "description": "Coordinate software engineering with optional Researcher, Engineer, and Verifier subagents.",
       "displayName": "Engineering Agent Orchestrator",
       "version": "0.16.0",
       "author": {
