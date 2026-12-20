@@ -5,10 +5,10 @@
   },
   "plugins": [
     {
-      "name": "senior-engineering-workflow",
+      "name": "engineering-agent-orchestrator",
       "source": {
         "source": "local",
-        "path": "./adapters/codex/senior-engineering-workflow"
+        "path": "./adapters/codex/engineering-agent-orchestrator"
       },
       "policy": {
         "installation": "AVAILABLE",

@@ -1,0 +1,104 @@
+{
+  "$schema": "../../schemas/plugin-manifest.schema.json",
+  "schemaVersion": 2,
+  "id": "engineering-agent-orchestrator",
+  "version": "0.16.0",
+  "displayName": "Engineering Agent Orchestrator",
+  "description": "Direct engineering ownership with optional research, implementation, and independent verification specialists.",
+  "license": "MIT",
+  "author": {
+    "name": "Otto",
+    "url": "https://github.com/oovz/plugins"
+  },
+  "keywords": [
+    "engineering",
+    "coding",
+    "research",
+    "planning",
+    "multi-agent",
+    "verification",
+    "workflow"
+  ],
+  "category": "Productivity",
+  "components": {
+    "skills": [
+      "engineering-agent-orchestrator"
+    ],
+    "agents": [
+      {
+        "id": "researcher",
+        "path": "agents/researcher.md",
+        "description": "Investigates a bounded question using repository, runtime, and primary-source evidence.",
+        "workspace": "read-only",
+        "shell": true,
+        "external": true,
+        "delegates": false,
+        "question": false,
+        "model": {
+          "policy": "inherit"
+        },
+        "steps": null,
+        "permissionPolicy": "inherit"
+      },
+      {
+        "id": "engineer",
+        "path": "agents/engineer.md",
+        "description": "Implements or authors a bounded engineering deliverable with settled decisions and validation appropriate to its accepted outcome.",
+        "workspace": "workspace-write",
+        "shell": true,
+        "external": false,
+        "delegates": false,
+        "question": false,
+        "model": {
+          "policy": "inherit"
+        },
+        "steps": null,
+        "permissionPolicy": "inherit"
+      },
+      {
+        "id": "verifier",
+        "path": "agents/verifier.md",
+        "description": "Independently challenges a design or candidate using acceptance checks and evidence-backed findings.",
+        "workspace": "read-only",
+        "shell": true,
+        "external": false,
+        "delegates": false,
+        "question": false,
+        "model": {
+          "policy": "inherit"
+        },
+        "steps": null,
+        "permissionPolicy": "inherit"
+      }
+    ],
+    "commands": []
+  },
+  "hosts": {
+    "claude-code": {
+      "enabled": true
+    },
+    "codex": {
+      "enabled": true,
+      "icon": "assets/icon.svg",
+      "capabilities": [
+        "Read",
+        "Write"
+      ]
+    },
+    "antigravity": {
+      "enabled": true
+    },
+    "oh-my-pi": {
+      "enabled": true
+    },
+    "opencode": {
+      "enabled": true
+    },
+    "devin": {
+      "enabled": true
+    },
+    "cursor": {
+      "enabled": true
+    }
+  }
+}

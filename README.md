@@ -6,7 +6,7 @@ Engineering workflows, Tauri desktop development, and browser extension debuggin
 
 [![Validate marketplace](https://github.com/oovz/plugins/actions/workflows/validate.yml/badge.svg)](https://github.com/oovz/plugins/actions/workflows/validate.yml)
 
-[Plugins](#available-plugins) · [Install](#install-plugins-and-skills) · [SEW CLI](#install-sew-role-configuration)
+[Plugins](#available-plugins) · [Install](#install-plugins-and-skills) · [EAO CLI](#install-eao-role-configuration)
 
 </div>
 
@@ -14,7 +14,7 @@ Engineering workflows, Tauri desktop development, and browser extension debuggin
 
 | Plugin | Plugin ID | Use it to |
 | --- | --- | --- |
-| <img src="plugins/senior-engineering-workflow/assets/icon.svg" alt="" width="24" height="24"> [Senior Engineering Workflow](plugins/senior-engineering-workflow/) | `senior-engineering-workflow` | Investigate, implement, and verify changes with optional specialist roles. |
+| <img src="plugins/engineering-agent-orchestrator/assets/icon.svg" alt="" width="24" height="24"> [Engineering Agent Orchestrator](plugins/engineering-agent-orchestrator/) | `engineering-agent-orchestrator` | Investigate, implement, and verify changes with optional specialist roles. |
 | <img src="plugins/tauri-v2-desktop/assets/icon.svg" alt="" width="24" height="24"> [Tauri v2 Desktop](plugins/tauri-v2-desktop/) | `tauri-v2-desktop` | Build, test, upgrade, and package Tauri v2 desktop apps. |
 | <img src="plugins/browser-extension-debugger/assets/icon.svg" alt="" width="24" height="24"> [Browser Extension Debugger](plugins/browser-extension-debugger/) | `browser-extension-debugger` | Debug live extensions and WXT builds in Chrome, Edge, Firefox, and Safari on macOS. |
 
@@ -113,15 +113,15 @@ Use `tauri-v2-desktop` or `browser-extension-debugger` as the plugin ID to insta
 node scripts/install.mjs install --plugin PLUGIN_ID --host portable-agent-skills --scope project --project /absolute/path/to/project
 ```
 
-## Install SEW role configuration
+## Install EAO role configuration
 
-`@oovz/sew` is the separate CLI for installing the Senior Engineering Workflow's Researcher, Engineer, and Verifier role files directly. Install the plugin through your coding agent to get the workflow skill. On Codex, use the CLI to add the optional specialist roles. The CLI requires Node.js 22 or later.
+`@oovz/eao` is the separate CLI for installing the Engineering Agent Orchestrator's Researcher, Engineer, and Verifier role files directly. Install the plugin through your coding agent to get the workflow skill. On Codex, use the CLI to add the optional specialist roles. The CLI requires Node.js 22 or later.
 
 ```sh
-npx @oovz/sew install --host codex --scope user
+npx @oovz/eao install --host codex --scope user
 ```
 
-See the [SEW CLI guide](tools/sew/README.md) for project and host options, model and reasoning settings, diagnostics, and upgrades.
+See the [EAO CLI guide](tools/eao/README.md) for project and host options, model and reasoning settings, diagnostics, and upgrades.
 
 ## Documentation
 

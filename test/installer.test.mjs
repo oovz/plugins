@@ -14,7 +14,7 @@ import { removeLegacyAntigravityOwnership } from "../scripts/migrate-antigravity
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const INSTALLER = path.join(ROOT, "scripts", "install.mjs");
 const MIGRATION = path.join(ROOT, "scripts", "migrate-antigravity-ownership.mjs");
-const PLUGIN = "senior-engineering-workflow";
+const PLUGIN = "engineering-agent-orchestrator";
 
 async function fixture(t) {
   const root = await mkdtemp(path.join(os.tmpdir(), "oovz-install-"));
@@ -240,12 +240,12 @@ test("Antigravity and portable installs use native project/user roots", async (t
 });
 
 test("Antigravity migration filters only the obsolete generic ownership entries", () => {
-  const oldRoot = path.resolve("C:/Users/tester/.gemini/config/plugins/senior-engineering-workflow");
+  const oldRoot = path.resolve("C:/Users/tester/.gemini/config/plugins/engineering-agent-orchestrator");
   const record = {
     schemaVersion: 1,
     files: {
-      [path.join(oldRoot, "plugin.json")]: { plugin: "senior-engineering-workflow", host: "antigravity", scope: "user", variant: null },
-      [path.join(oldRoot, "skills", "workflow", "SKILL.md")]: { plugin: "senior-engineering-workflow", host: "antigravity", scope: "user", variant: null },
+      [path.join(oldRoot, "plugin.json")]: { plugin: "engineering-agent-orchestrator", host: "antigravity", scope: "user", variant: null },
+      [path.join(oldRoot, "skills", "workflow", "SKILL.md")]: { plugin: "engineering-agent-orchestrator", host: "antigravity", scope: "user", variant: null },
       [path.join(path.dirname(oldRoot), "other-plugin", "plugin.json")]: { plugin: "other-plugin", host: "antigravity", scope: "user", variant: null },
     },
   };
@@ -266,8 +266,8 @@ test("Antigravity ownership migration refuses an active generic writer lock", as
   t.after(() => rm(root, { recursive: true, force: true }));
   const recordRoot = path.join(root, "state", "oovz-plugins", "user");
   const recordFile = path.join(recordRoot, "ownership.json");
-  const oldRoot = path.join(root, "old", "senior-engineering-workflow");
-  const record = { schemaVersion: 1, files: { [path.join(oldRoot, "plugin.json")]: { plugin: "senior-engineering-workflow", host: "antigravity", scope: "user", variant: null } } };
+  const oldRoot = path.join(root, "old", "engineering-agent-orchestrator");
+  const record = { schemaVersion: 1, files: { [path.join(oldRoot, "plugin.json")]: { plugin: "engineering-agent-orchestrator", host: "antigravity", scope: "user", variant: null } } };
   await mkdir(recordRoot, { recursive: true });
   await writeFile(recordFile, `${JSON.stringify(record, null, 2)}\n`);
   await mkdir(path.join(recordRoot, ".install.lock"));

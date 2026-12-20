@@ -1,0 +1,39 @@
+{
+  "name": "engineering-agent-orchestrator",
+  "version": "0.16.0",
+  "description": "Direct engineering ownership with optional research, implementation, and independent verification specialists.",
+  "author": {
+    "name": "Otto",
+    "url": "https://github.com/oovz/plugins"
+  },
+  "homepage": "https://github.com/oovz/plugins",
+  "repository": "https://github.com/oovz/plugins",
+  "license": "MIT",
+  "keywords": [
+    "engineering",
+    "coding",
+    "research",
+    "planning",
+    "multi-agent",
+    "verification",
+    "workflow"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Engineering Agent Orchestrator",
+    "shortDescription": "Direct engineering ownershi...",
+    "longDescription": "Direct engineering ownership with optional research, implementation, and independent verification specialists.",
+    "developerName": "Otto",
+    "category": "Productivity",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "logo": "./assets/icon.svg",
+    "composerIcon": "./assets/icon.svg",
+    "defaultPrompt": [
+      "Use $engineering-agent-orchestrator for this task."
+    ],
+    "websiteURL": "https://github.com/oovz/plugins"
+  }
+}

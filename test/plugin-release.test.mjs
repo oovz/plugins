@@ -62,9 +62,9 @@ test("stable plugin notes use the tagged version and list only commits affecting
   const adapter = await repo.commit("fix: refresh the plugin adapter");
   await appendFile(path.join(repo.root, "plugins/other-plugin/LICENSE"), "\nOther plugin update.\n");
   const unrelated = await repo.commit("fix: update another plugin");
-  await mkdir(path.join(repo.root, "tools/sew"), { recursive: true });
-  await writeFile(path.join(repo.root, "tools/sew/README.md"), "# CLI guide\n");
-  const cli = await repo.commit("docs(sew): update the CLI guide");
+  await mkdir(path.join(repo.root, "tools/eao"), { recursive: true });
+  await writeFile(path.join(repo.root, "tools/eao/README.md"), "# CLI guide\n");
+  const cli = await repo.commit("docs(eao): update the CLI guide");
   await repo.version("1.2.0");
   const target = await repo.commit("chore: bump the plugin version");
   const tag = `${TAG_PREFIX}1.2.0`;
@@ -72,7 +72,7 @@ test("stable plugin notes use the tagged version and list only commits affecting
   await repo.version("2.0.0");
 
   await repo.prepare(tag, target, [
-    [published("sew-cli-v1.1.0"), published("ced-v1.1.0"), published(baseline)],
+    [published("eao-cli-v1.1.0"), published("ced-v1.1.0"), published(baseline)],
     [published(`${TAG_PREFIX}1.2.0-rc.1`, { prerelease: true }), published(`${TAG_PREFIX}1.1.0`, { draft: true })],
   ]);
   const plan = await readJson(path.join(repo.output, "plan.json"));
@@ -85,20 +85,21 @@ test("stable plugin notes use the tagged version and list only commits affecting
   for (const excluded of [repo.initial, unrelated, cli]) assert.ok(!notes.includes(`/commit/${excluded}`), excluded);
 });
 
-test("the first SEW plugin prerelease skips both CLI tag formats", async (t) => {
-  const repo = await fixture(t, "senior-engineering-workflow");
+test("the first EAO plugin prerelease skips current and historical CLI tags", async (t) => {
+  const repo = await fixture(t, "engineering-agent-orchestrator");
   await repo.git("tag", "sew-v1.0.0");
   await repo.version("1.1.0-rc.1");
   const source = await repo.commit("chore: prepare a prerelease");
-  const tag = "sew-v1.1.0-rc.1";
+  const tag = "eao-v1.1.0-rc.1";
   await repo.git("tag", tag);
   await repo.prepare(tag, source, [
     published("ced-v1.0.0"),
-    published("sew-cli-v1.0.1"),
+    published("eao-cli-v1.0.1"),
+    published("sew-cli-v1.0.2"),
     published("sew-v1.0.0", { assets: [{ name: "oovz-sew-1.0.0.tgz" }] }),
   ]);
   const plan = await readJson(path.join(repo.output, "plan.json"));
-  assert.equal(plan.pluginId, "senior-engineering-workflow");
+  assert.equal(plan.pluginId, "engineering-agent-orchestrator");
   assert.equal(plan.prerelease, true);
   assert.equal(plan.previousTag, null);
   const notes = await readFile(path.join(repo.output, "notes.md"), "utf8");
@@ -124,11 +125,11 @@ test("plugin release preparation rejects invalid tags, uncataloged plugins, and 
   const source = repo.initial;
   const wrongVersion = `${TAG_PREFIX}2.0.0`;
   await repo.git("tag", wrongVersion);
-  await repo.git("tag", "sew-v1.0.0");
-  await assert.rejects(repo.prepare("sew-cli-v1.0.0", source), /Invalid plugin release tag/u);
+  await repo.git("tag", "eao-v1.0.0");
+  await assert.rejects(repo.prepare("eao-cli-v1.0.0", source), /Invalid plugin release tag/u);
   await assert.rejects(repo.prepare(`${PLUGIN}-v1.0.0`, source), /Invalid plugin release tag/u);
   await assert.rejects(repo.prepare(`${TAG_PREFIX}01.0.0`, source), /Invalid plugin release tag/u);
-  await assert.rejects(repo.prepare("sew-v1.0.0", source), /not cataloged/u);
+  await assert.rejects(repo.prepare("eao-v1.0.0", source), /not cataloged/u);
   await assert.rejects(repo.prepare(wrongVersion, source), /does not match its plugin manifest version/u);
   await assert.rejects(repo.prepare(wrongVersion, "0".repeat(40)), /not expected source/u);
 });

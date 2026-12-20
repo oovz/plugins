@@ -179,15 +179,15 @@ test("two explicitly cataloged plugins build independently and deterministically
   const codexCatalog = await readJson(path.join(root, ".agents", "plugins", "marketplace.json"));
   assert.equal(codexCatalog.plugins[0].source.path, "./adapters/codex/alpha-plugin");
 
-  await mkdir(path.join(root, "release-build", "sew", "package"), { recursive: true });
-  await mkdir(path.join(root, "release-build", "sew", "artifacts"), { recursive: true });
-  await writeFile(path.join(root, "release-build", "sew", "package", "staged-package"), "preserve package\n");
-  await writeFile(path.join(root, "release-build", "sew", "artifacts", "release-artifact"), "preserve release\n");
+  await mkdir(path.join(root, "release-build", "eao", "package"), { recursive: true });
+  await mkdir(path.join(root, "release-build", "eao", "artifacts"), { recursive: true });
+  await writeFile(path.join(root, "release-build", "eao", "package", "staged-package"), "preserve package\n");
+  await writeFile(path.join(root, "release-build", "eao", "artifacts", "release-artifact"), "preserve release\n");
   const before = await treeDigest(path.join(root, "dist"));
   await runGenerator(["build"], { root, stdout: silent });
   assert.equal(await treeDigest(path.join(root, "dist")), before);
-  assert.equal(await readFile(path.join(root, "release-build", "sew", "package", "staged-package"), "utf8"), "preserve package\n");
-  assert.equal(await readFile(path.join(root, "release-build", "sew", "artifacts", "release-artifact"), "utf8"), "preserve release\n");
+  assert.equal(await readFile(path.join(root, "release-build", "eao", "package", "staged-package"), "utf8"), "preserve package\n");
+  assert.equal(await readFile(path.join(root, "release-build", "eao", "artifacts", "release-artifact"), "utf8"), "preserve release\n");
 
   const marker = path.join(root, "dist", "codex", "beta-plugin", "user-marker");
   await writeFile(marker, "preserve\n");

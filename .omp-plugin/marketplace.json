@@ -11,10 +11,10 @@
   },
   "plugins": [
     {
-      "name": "senior-engineering-workflow",
-      "source": "./adapters/oh-my-pi/senior-engineering-workflow",
+      "name": "engineering-agent-orchestrator",
+      "source": "./adapters/oh-my-pi/engineering-agent-orchestrator",
       "description": "Direct engineering ownership with optional research, implementation, and independent verification specialists.",
-      "version": "0.15.0",
+      "version": "0.16.0",
       "author": {
         "name": "Otto",
         "url": "https://github.com/oovz/plugins"

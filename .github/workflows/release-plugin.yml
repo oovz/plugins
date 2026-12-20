@@ -3,7 +3,7 @@ name: Release marketplace plugin
 on:
   push:
     tags:
-      - "sew-v*"
+      - "eao-v*"
       - "tauri-v*"
       - "bed-v*"
 

@@ -5,10 +5,9 @@ import process from "node:process";
 import { prerelease } from "semver";
 import { json, validatePluginManifest } from "./lib/marketplace.mjs";
 import { gitOutput, previousReleaseTag, publishedReleases, releaseSource, renderReleaseNotes, versionFromTag } from "./lib/release-metadata.mjs";
-import { isLegacySewCliRelease } from "./lib/sew-release-metadata.mjs";
 
 const PLUGINS_BY_PREFIX = new Map([
-  ["sew", "senior-engineering-workflow"],
+  ["eao", "engineering-agent-orchestrator"],
   ["tauri", "tauri-v2-desktop"],
   ["bed", "browser-extension-debugger"],
 ]);
@@ -38,7 +37,7 @@ async function main(args) {
   }
 
   const releases = JSON.parse(await readFile(releasesFile, "utf8")).flat();
-  const previousTag = previousReleaseTag(publishedReleases(releases.filter((release) => !isLegacySewCliRelease(release)), prefix), version);
+  const previousTag = previousReleaseTag(publishedReleases(releases, prefix), version);
   const paths = [
     pluginPath,
     ...manifest.components.skills.map((id) => `skills/${id}`),

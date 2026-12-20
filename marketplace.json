@@ -10,12 +10,12 @@
     "url": "https://github.com/oovz/plugins"
   },
   "plugins": [
-    "senior-engineering-workflow",
+    "engineering-agent-orchestrator",
     "tauri-v2-desktop",
     "browser-extension-debugger"
   ],
   "skills": [
-    "senior-engineering-workflow",
+    "engineering-agent-orchestrator",
     "tauri-v2-desktop",
     "browser-extension-debug",
     "wxt-extension-debug"

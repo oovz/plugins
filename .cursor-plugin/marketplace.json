@@ -10,8 +10,8 @@
   },
   "plugins": [
     {
-      "name": "senior-engineering-workflow",
-      "source": "./adapters/cursor/senior-engineering-workflow",
+      "name": "engineering-agent-orchestrator",
+      "source": "./adapters/cursor/engineering-agent-orchestrator",
       "description": "Direct engineering ownership with optional research, implementation, and independent verification specialists.",
       "minClientVersions": {
         "cursor": "2.5.0"

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "engineering-agent-orchestrator",
+  "displayName": "Engineering Agent Orchestrator",
+  "version": "0.16.0",
+  "description": "Direct engineering ownership with optional research, implementation, and independent verification specialists.",
+  "author": {
+    "name": "Otto",
+    "url": "https://github.com/oovz/plugins"
+  },
+  "homepage": "https://github.com/oovz/plugins",
+  "repository": "https://github.com/oovz/plugins",
+  "license": "MIT",
+  "keywords": [
+    "engineering",
+    "coding",
+    "research",
+    "planning",
+    "multi-agent",
+    "verification",
+    "workflow"
+  ],
+  "skills": "./skills/",
+  "agents": [
+    "./agents/researcher.md",
+    "./agents/engineer.md",
+    "./agents/verifier.md"
+  ]
+}
