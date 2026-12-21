@@ -170,6 +170,12 @@ Generation also lists each enabled Devin adapter as an optional `git-subdir` sou
 
 The portable bundle retains the project discovery prefix: its skills are below `.agents/skills/<skill-id>/`, not a top-level `skills/` directory.
 
+To install all skills from a portable bundle into a project, use the plugin ID (`tauri-v2-desktop` or `browser-extension-debugger`). For a single skill, follow the [standalone installation guide](../README.md#standalone-skills).
+
+```sh
+node scripts/install.mjs install --plugin PLUGIN_ID --host portable-agent-skills --scope project --project /absolute/path/to/project
+```
+
 Edit the source files and regenerate; include generated changes in your pull request. Leave the local `dist/` build out of the commit.
 
 ## 5. Test installation without collisions

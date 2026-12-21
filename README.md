@@ -6,7 +6,7 @@ Plugins for coding agents to coordinate engineering work, build Tauri apps, and 
 
 [![Validate marketplace](https://github.com/oovz/plugins/actions/workflows/validate.yml/badge.svg)](https://github.com/oovz/plugins/actions/workflows/validate.yml)
 
-[Plugins](#available-plugins) · [Install](#install-plugins-and-skills) · [EAO CLI](#install-eao-role-configuration) · [Documentation](#documentation)
+[Plugins](#available-plugins) · [Install plugins](#install-plugins) · [Standalone skills](#standalone-skills) · [EAO CLI](#install-eao-role-configuration) · [Documentation](#documentation)
 
 </div>
 
@@ -18,9 +18,11 @@ Plugins for coding agents to coordinate engineering work, build Tauri apps, and 
 | <img src="plugins/tauri-v2-desktop/assets/icon.svg" alt="" width="24" height="24"> [Tauri v2 Desktop](plugins/tauri-v2-desktop/) | `tauri-v2-desktop` | Helps you build, test, upgrade, and ship Tauri v2 desktop apps. |
 | <img src="plugins/browser-extension-debugger/assets/icon.svg" alt="" width="24" height="24"> [Browser Extension Debugger](plugins/browser-extension-debugger/) | `browser-extension-debugger` | Debugs extensions in Chrome, Edge, Firefox, and Safari on macOS. Includes a separate skill for WXT. |
 
-You can also use the four [Agent Skills](skills/) individually.
+If you only need one skill, [install it on its own](#standalone-skills).
 
-## Install plugins and skills
+<a name="install-plugins-and-skills"></a>
+
+## Install plugins
 
 Expand your agent's instructions. Wherever you see `PLUGIN_ID`, use the ID from the table above.
 
@@ -159,14 +161,42 @@ Start a new session to use the plugin.
 
 </details>
 
-<details>
-<summary><strong>Windsurf / Cascade</strong> · Portable Agent Skills</summary>
+## Standalone skills
 
-Complete [local setup](#local-setup). Use `tauri-v2-desktop` or `browser-extension-debugger` as the plugin ID to install its skills into your project's `.agents/skills/` directory.
+Each [skill](skills/) includes its instructions, license, and supporting files. Installing a skill alone skips the plugin's subagents and MCP configuration. For EAO's specialist roles, see [role configuration](#install-eao-role-configuration).
+
+| Skill ID | Use it to |
+| --- | --- |
+| [`engineering-agent-orchestrator`](skills/engineering-agent-orchestrator/) | Coordinate research, implementation, and review across subagents. |
+| [`tauri-v2-desktop`](skills/tauri-v2-desktop/) | Build, debug, and upgrade Tauri v2 desktop apps. |
+| [`browser-extension-debug`](skills/browser-extension-debug/) | Inspect extension pages, content scripts, and background processes in a running browser. |
+| [`wxt-extension-debug`](skills/wxt-extension-debug/) | Troubleshoot WXT builds, generated manifests, and hot reload. |
+
+<details>
+<summary><strong>Install with the Skills CLI</strong> (recommended)</summary>
+
+With Node.js 22.20 or later, run the [Skills CLI](https://github.com/vercel-labs/skills) from your project root and choose the skills and agents you want.
 
 ```sh
-node scripts/install.mjs install --plugin PLUGIN_ID --host portable-agent-skills --scope project --project /absolute/path/to/project
+npx skills add oovz/plugins
 ```
+
+To install just the WXT skill for Codex in the current project, run this command instead.
+
+```sh
+npx skills add oovz/plugins --skill wxt-extension-debug -a codex
+```
+
+Replace `wxt-extension-debug` with any skill ID above and `codex` with your [agent ID](https://github.com/vercel-labs/skills/blob/main/docs/agents.md). Add `-g` for a user-wide install.
+
+</details>
+
+<details>
+<summary><strong>Manual installation</strong></summary>
+
+1. Clone or download this repository.
+2. Copy the entire `skills/<skill-id>/` folder into your agent's [skills directory](https://github.com/vercel-labs/skills/blob/main/docs/agents.md). For example, copy `skills/wxt-extension-debug/` to `.agents/skills/wxt-extension-debug/` in your Codex project.
+3. Check that `SKILL.md`, `LICENSE`, and any supporting directories are inside the copied folder. Start a new session.
 
 </details>
 
