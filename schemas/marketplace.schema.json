@@ -32,6 +32,15 @@
       "type": "string",
       "minLength": 1
     },
+    "devin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "description"],
+      "properties": {
+        "name": { "$ref": "#/$defs/id" },
+        "description": { "type": "string", "minLength": 1 }
+      }
+    },
     "repository": {
       "type": "string",
       "format": "uri"

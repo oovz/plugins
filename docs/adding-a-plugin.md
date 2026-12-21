@@ -164,6 +164,8 @@ Grok Build's Agents Window (formerly Cursor) uses the `cursor` manifest key and 
 
 Enable `hosts.devin` with `{ "enabled": true }` to build a native package for Devin CLI and Devin Desktop (Devin Local). Agents must use `permissionPolicy: inherit` and `delegates: false`. To try a generated adapter from this checkout, run `devin plugins install --local ./adapters/devin/PLUGIN_ID`. [Devin plugin format](https://docs.devin.ai/cli/extensibility/plugins/overview#manifest)
 
+Generation also lists each enabled Devin adapter as an optional `git-subdir` source in [the team marketplace manifest](../marketplaces/devin/.devin-plugin/plugin.json). The `devin` entry in [marketplace.json](../marketplace.json) sets the meta-plugin's name and description. Keep this meta-plugin separate from the repository root so Devin does not load the standalone skills or the repository's `AGENTS.md` as plugin content. Include the generated manifest and its license when they change. To inspect it locally, run `devin plugins install --local ./marketplaces/devin`.
+
 The portable bundle retains the project discovery prefix: its skills are below `.agents/skills/<skill-id>/`, not a top-level `skills/` directory.
 
 Edit the source files and regenerate; include generated changes in your pull request. Leave the local `dist/` build out of the commit.

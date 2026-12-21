@@ -5,7 +5,7 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { allHostTargets, HOSTS, renderHost, resolveHost, supportsHost } from "./lib/hosts.mjs";
 import { assertNoSymlinkAncestors, atomicWriteFile, atomicWriteTree, compareTree } from "./lib/files.mjs";
-import { json, ROOT } from "./lib/marketplace.mjs";
+import { assertSecureSourcePath, json, ROOT } from "./lib/marketplace.mjs";
 import { validateRepository } from "./validate.mjs";
 
 const USAGE = `Usage:
@@ -145,12 +145,34 @@ function cursorMarketplace(catalog) {
   });
 }
 
+function devinMarketplace(catalog, plugins) {
+  const { id, description, devin, owner, repository } = catalog.marketplace;
+  const host = resolveHost("devin");
+  return json({
+    name: devin?.name ?? id,
+    description: devin?.description ?? description,
+    author: { name: owner.name },
+    repository,
+    platforms: ["local"],
+    optionalPlugins: plugins.filter((plugin) => supportsHost(plugin, host)).map((plugin) => ({
+      source: "git-subdir",
+      url: repository,
+      path: `adapters/devin/${plugin.manifest.id}`
+    }))
+  });
+}
+
 async function expectedSourceFiles(catalog, plugins) {
   const files = new Map();
   files.set(path.join(catalog.root, ".claude-plugin/marketplace.json"), claudeMarketplace(catalog));
   files.set(path.join(catalog.root, ".agents/plugins/marketplace.json"), codexMarketplace(catalog));
   files.set(path.join(catalog.root, ".omp-plugin/marketplace.json"), ohMyPiMarketplace(catalog));
   files.set(path.join(catalog.root, ".cursor-plugin/marketplace.json"), cursorMarketplace(catalog));
+  // A root Devin manifest would also distribute the checkout's skills/ and AGENTS.md.
+  const devin = path.join(catalog.root, "marketplaces/devin");
+  const license = await assertSecureSourcePath(catalog.root, path.join(catalog.root, "LICENSE"), "marketplace license");
+  files.set(path.join(devin, ".devin-plugin/plugin.json"), devinMarketplace(catalog, plugins));
+  files.set(path.join(devin, "LICENSE"), await readFile(license, "utf8"));
   return files;
 }
 

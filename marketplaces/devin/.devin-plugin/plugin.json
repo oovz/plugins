@@ -1,0 +1,28 @@
+{
+  "name": "otto-plugin-marketplace",
+  "description": "Adds Otto's plugins to your Devin Marketplace. Browse and install individual plugins from the Marketplace after setup.",
+  "author": {
+    "name": "Otto"
+  },
+  "repository": "https://github.com/oovz/plugins",
+  "platforms": [
+    "local"
+  ],
+  "optionalPlugins": [
+    {
+      "source": "git-subdir",
+      "url": "https://github.com/oovz/plugins",
+      "path": "adapters/devin/engineering-agent-orchestrator"
+    },
+    {
+      "source": "git-subdir",
+      "url": "https://github.com/oovz/plugins",
+      "path": "adapters/devin/tauri-v2-desktop"
+    },
+    {
+      "source": "git-subdir",
+      "url": "https://github.com/oovz/plugins",
+      "path": "adapters/devin/browser-extension-debugger"
+    }
+  ]
+}

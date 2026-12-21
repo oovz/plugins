@@ -251,6 +251,41 @@ test("Devin bundles reject agents whose declared permissions or delegation the a
   await assert.rejects(lstat(path.join(root, "dist")), /ENOENT/);
 });
 
+test("Devin's meta-plugin offers only enabled adapters and stays complete after single-plugin generation", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "oovz-devin-marketplace-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const options = { includeAgent: false, hosts: { devin: { enabled: true } } };
+  await createFixtureMarketplace(root, [
+    { id: "alpha", version: "1.0.0", options },
+    { id: "beta", version: "1.0.0", options },
+    { id: "other", version: "1.0.0" }
+  ]);
+  const catalogFile = path.join(root, "marketplace.json");
+  const catalog = await readJson(catalogFile);
+  catalog.devin = { name: "fixture-devin", description: "Browse the fixture plugins." };
+  await writeFile(catalogFile, JSON.stringify(catalog));
+  await runGenerator(["generate", "--all"], { root, stdout: silent });
+  const dir = path.join(root, "marketplaces/devin");
+  const file = path.join(dir, ".devin-plugin/plugin.json");
+  await writeFile(file, "{}\n");
+  await assert.rejects(runGenerator(["check", "--all"], { root, stdout: silent }), /stale .*plugin\.json/);
+  await runGenerator(["generate", "--plugin", "beta", "--host", "devin"], { root, stdout: silent });
+
+  const manifest = await readJson(file);
+  assert.equal(manifest.name, catalog.devin.name);
+  assert.equal(manifest.description, catalog.devin.description);
+  assert.equal((await readJson(path.join(root, ".claude-plugin/marketplace.json"))).name, catalog.id);
+  assert.equal(manifest.requiredPlugins?.length ?? 0, 0);
+  const names = [];
+  for (const entry of manifest.optionalPlugins) {
+    assert.equal(entry.source, "git-subdir");
+    assert.equal(entry.url, catalog.repository);
+    const plugin = await readJson(path.join(root, entry.path, ".devin-plugin/plugin.json"));
+    names.push(plugin.name);
+  }
+  assert.deepEqual(names.sort(), ["alpha", "beta"]);
+});
+
 test("Codex native host files use recognized manifest components", async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), "oovz-codex-native-components-"));
   t.after(() => rm(root, { recursive: true, force: true }));
