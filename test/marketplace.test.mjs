@@ -251,6 +251,30 @@ test("Devin bundles reject agents whose declared permissions or delegation the a
   await assert.rejects(lstat(path.join(root, "dist")), /ENOENT/);
 });
 
+test("Devin and Codex resolve their own packaged icons from the plugin root", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "oovz-host-icons-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const id = "review-tools";
+  const hosts = {
+    devin: { enabled: true, icon: "assets/review.svg" },
+    codex: { enabled: true, icon: "assets/listing.svg" }
+  };
+  await createFixtureMarketplace(root, [{ id, version: "1.0.0", options: { includeAgent: false, hosts } }]);
+  const source = path.join(root, "plugins", id);
+  await mkdir(path.join(source, "assets"));
+  for (const [host, { icon }] of Object.entries(hosts)) {
+    await writeFile(path.join(source, icon), `<svg xmlns="http://www.w3.org/2000/svg"><title>${host}</title></svg>`);
+  }
+  await runGenerator(["build", "--all"], { root, stdout: silent });
+  for (const [host, { icon }] of Object.entries(hosts)) {
+    const bundle = path.join(root, "dist", host, id);
+    const manifest = await readJson(path.join(bundle, `.${host}-plugin/plugin.json`));
+    const logo = host === "devin" ? manifest.logo : manifest.interface.logo;
+    assert.deepEqual(await readFile(path.join(bundle, logo)), await readFile(path.join(source, icon)));
+    assert.deepEqual(await readdir(path.join(bundle, "assets")), [path.basename(icon)]);
+  }
+});
+
 test("Devin's meta-plugin offers only enabled adapters and stays complete after single-plugin generation", async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), "oovz-devin-marketplace-"));
   t.after(() => rm(root, { recursive: true, force: true }));

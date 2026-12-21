@@ -221,6 +221,9 @@ async function validatePlugin(plugin) {
       const manifest = JSON.parse(artifacts.get(".devin-plugin/plugin.json"));
       assert(manifest.name === plugin.manifest.id && manifest.version === plugin.manifest.version, `Devin manifest for ${plugin.manifest.id} is invalid`);
       assert(manifest.platforms?.length === 1 && manifest.platforms[0] === "local", `Devin manifest for ${plugin.manifest.id} must target local sessions`);
+      const icon = plugin.manifest.hosts.devin.icon;
+      assert(manifest.logo === icon && (icon === undefined || artifacts.has(icon)),
+        `Devin logo for ${plugin.manifest.id} must reference the packaged icon`);
     }
     if (target.id === "cursor") {
       const manifest = JSON.parse(artifacts.get(".cursor-plugin/plugin.json"));

@@ -96,7 +96,8 @@
       "enabled": true
     },
     "devin": {
-      "enabled": true
+      "enabled": true,
+      "icon": "assets/icon.svg"
     },
     "cursor": {
       "enabled": true

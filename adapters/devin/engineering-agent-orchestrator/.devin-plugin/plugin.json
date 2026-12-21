@@ -17,6 +17,7 @@
     "verification",
     "workflow"
   ],
+  "logo": "assets/icon.svg",
   "platforms": [
     "local"
   ]

@@ -292,6 +292,13 @@ export function validatePluginManifest(manifest, directoryName) {
   for (const [hostId, host] of Object.entries(manifest.hosts)) {
     assert(typeof host?.enabled === "boolean", `hosts.${hostId}.enabled must be boolean`);
     assert(hostId === "codex" || host.capabilities === undefined, `hosts.${hostId}.capabilities is only valid for the codex host`);
+    if (host.icon === undefined) continue;
+    const label = `hosts.${hostId}.icon`;
+    assert(hostId === "codex" || hostId === "devin", `${label} is unsupported`);
+    assert(host.enabled, `${label} requires the host to be enabled`);
+    assertRelative(host.icon, label);
+    assert(host.icon.startsWith("assets/") && /\.(png|jpe?g|webp|svg)$/iu.test(host.icon),
+      `${label} must name a PNG, JPEG, WebP, or SVG file under assets/`);
   }
   if (manifest.hosts.codex?.enabled === true) {
     const capabilities = manifest.hosts.codex.capabilities;
@@ -301,13 +308,6 @@ export function validatePluginManifest(manifest, directoryName) {
     assert(/^https:\/\//.test(manifest.author.url ?? ""), "Codex-enabled plugins require an HTTPS author.url");
     const categories = new Set(["Productivity", "Creativity", "Developer Tools", "Business & Operations", "Data & Analytics", "Communication", "Education & Research", "Security", "Finance", "Healthcare", "Travel", "Entertainment", "Other"]);
     assert(categories.has(manifest.category ?? "Other"), `unsupported Codex category: ${manifest.category}`);
-  }
-  const codexIcon = manifest.hosts.codex?.icon;
-  if (codexIcon !== undefined) {
-    assert(manifest.hosts.codex.enabled, "hosts.codex.icon requires the Codex host to be enabled");
-    assertRelative(codexIcon, "hosts.codex.icon");
-    assert(codexIcon.startsWith("assets/") && /\.(png|jpe?g|webp|svg)$/iu.test(codexIcon),
-      "hosts.codex.icon must name a PNG, JPEG, WebP, or SVG file under assets/");
   }
   const commandHosts = new Set(["claude-code", "cursor", "oh-my-pi", "opencode"]);
   for (const command of manifest.components.commands) {
@@ -433,15 +433,15 @@ export async function inspectPlugin(plugin) {
     hostFile.codexNativeKind = component.nativeKind;
     hostFile.codexNativeFunctional = true;
   }
-  const iconPath = plugin.manifest.hosts.codex?.icon;
-  let codexIcon;
-  if (iconPath !== undefined) {
-    const label = `${plugin.manifest.id} Codex icon`;
+  const icons = {};
+  for (const [hostId, { icon: iconPath }] of Object.entries(plugin.manifest.hosts)) {
+    if (iconPath === undefined) continue;
+    const label = `${plugin.manifest.id} hosts.${hostId}.icon`;
     const file = await assertSecureSourcePath(plugin.directory, path.join(plugin.directory, iconPath), label);
     assert((await lstat(file)).isFile(), `${label} must be a regular file`);
-    codexIcon = { path: iconPath, content: await readFile(file) };
+    icons[hostId] = { path: iconPath, content: await readFile(file) };
   }
-  return { ...plugin, license, skills, agents, commands, hostFiles, codexIcon };
+  return { ...plugin, license, skills, agents, commands, hostFiles, icons };
 }
 
 export async function walkFiles(directory, containmentRoot = directory) {

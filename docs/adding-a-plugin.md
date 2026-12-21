@@ -106,6 +106,8 @@ For a Codex-enabled plugin, `hosts.codex.capabilities` is required. These single
 
 To display a plugin icon in ChatGPT, save a square image under the source plugin's `assets/` directory and set `hosts.codex.icon` to its plugin-relative path, such as `assets/icon.svg`. The Codex bundle includes the image and references it through `interface.logo` and `interface.composerIcon`. Use SVG, PNG, JPEG, or WebP at 48 × 48 pixels or larger. [OpenAI icon requirements](https://developers.openai.com/plugins/deploy/submission#icons)
 
+For Devin, set `hosts.devin.icon` to a plugin-relative path such as `assets/icon.svg`. You can reuse the same file as Codex. The generator copies it into the Devin bundle and sets [`logo` in the plugin manifest](https://docs.devin.ai/cli/extensibility/plugins/overview#metadata).
+
 Use a semantic version in the plugin manifest.
 
 ## 3. Write host-neutral canonical components

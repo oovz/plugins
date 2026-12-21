@@ -129,7 +129,7 @@
           "$ref": "#/$defs/host"
         },
         "devin": {
-          "$ref": "#/$defs/host"
+          "$ref": "#/$defs/devinHost"
         },
         "portable": {
           "$ref": "#/$defs/host"
@@ -161,6 +161,16 @@
             "experimental"
           ]
         }
+      }
+    },
+    "devinHost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "$ref": "#/$defs/host/properties/enabled" },
+        "status": { "$ref": "#/$defs/host/properties/status" },
+        "icon": { "$ref": "#/$defs/relativePath" }
       }
     },
     "codexHost": {

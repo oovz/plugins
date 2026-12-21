@@ -129,7 +129,7 @@ function renderCodex(plugin) {
     },
     ...skills(plugin)
   ];
-  if (plugin.codexIcon) artifacts.push(plugin.codexIcon);
+  if (plugin.icons.codex) artifacts.push(plugin.icons.codex);
   for (const agent of plugin.agents) {
     const flatId = flatAgentId(plugin.manifest.id, agent.id);
     const config = {
@@ -281,6 +281,7 @@ function renderPortable(plugin) {
 
 function renderDevin(plugin) {
   const { id, version, description, author, license, keywords } = plugin.manifest;
+  const icon = plugin.icons.devin;
   const repository = plugin.marketplace?.repository ?? author.url;
   const artifacts = [{
     path: ".devin-plugin/plugin.json",
@@ -293,9 +294,11 @@ function renderDevin(plugin) {
       repository,
       license,
       keywords: keywords ?? [],
+      logo: icon?.path,
       platforms: ["local"],
     }),
   }, ...skills(plugin)];
+  if (icon) artifacts.push(icon);
   for (const agent of plugin.agents) {
     assert(inheritsPermissions(agent), `${id} cannot enable Devin for explicit-permission agent ${agent.id}; the Devin adapter supports permission-inheriting roles only`);
     assert(!agent.delegates, `${id} cannot enable Devin for recursively delegating agent ${agent.id}`);

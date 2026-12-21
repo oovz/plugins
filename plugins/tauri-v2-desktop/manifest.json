@@ -51,7 +51,8 @@
       "enabled": true
     },
     "devin": {
-      "enabled": true
+      "enabled": true,
+      "icon": "assets/icon.svg"
     },
     "portable": {
       "enabled": true

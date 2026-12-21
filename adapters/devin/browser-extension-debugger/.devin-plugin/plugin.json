@@ -15,6 +15,7 @@
     "wxt",
     "debugging"
   ],
+  "logo": "assets/icon.svg",
   "platforms": [
     "local"
   ]
