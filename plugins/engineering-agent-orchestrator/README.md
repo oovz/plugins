@@ -1,6 +1,6 @@
 # Engineering Agent Orchestrator
 
-Engineering Agent Orchestrator (EAO) 0.16.0 helps a primary agent coordinate software engineering work with three optional specialists. A Researcher investigates a question, an Engineer produces and checks a deliverable, and a Verifier independently assesses a design or change. The primary agent integrates their results and remains responsible for delivery.
+Engineering Agent Orchestrator (EAO) 0.17.0 helps a primary agent coordinate software engineering work with three optional specialists. A Researcher investigates a question, an Engineer produces and checks a deliverable, and a Verifier independently assesses a design or change. The primary agent integrates their results and remains responsible for delivery.
 
 Here is an example request.
 
@@ -12,7 +12,9 @@ A local fix can stay with the primary agent. A large investigation can benefit f
 
 ## Install or switch from SEW
 
-Use the [installation route for your host](../../README.md#install-plugins-and-skills) with plugin ID `engineering-agent-orchestrator`. In Codex, invoke the skill with `$engineering-agent-orchestrator`. Install the three roles separately if your host needs companion files.
+Use the [installation route for your host](../../README.md#install-plugins-and-skills) with plugin ID `engineering-agent-orchestrator`. Select **Engineering Agent Orchestrator** in the plugin picker or describe the work. For the workflow alone, [install the standalone skill](../../README.md#standalone-skills) and choose **Coordinate Subagents**. It can use the roles your host provides. Install the three specialist roles separately on hosts that need companion files.
+
+Upgrading from EAO 0.16? The skill is now `coordinate-subagents`. The plugin ID, CLI and role names are unchanged. [Update saved prompts and existing installations](../../docs/migrating-ids.md).
 
 If you used `senior-engineering-workflow`, switch the plugin or standalone skill to the new ID and update saved prompts and project instructions. If you installed the role files directly, follow the [CLI migration guide](../../tools/eao/README.md#migrating-from-sew) to carry over model settings. Old installations remain separate.
 
@@ -62,11 +64,11 @@ Use `--reset` to clear the selected role's overrides. See the [CLI model and rea
 
 ## Combining EAO with other skills
 
-Choose the procedure that fits your project. It supplies the requested artifacts, decision points, and required checks. EAO coordinates the work under one primary agent. For example, a ticket workflow can already require separate worktrees and an independent review. EAO uses those assignments and the resulting review when they meet the same requirements. See [workflow composition](../../skills/engineering-agent-orchestrator/references/workflow-composition.md).
+Choose the procedure that fits your project. It supplies the requested artifacts, decision points, and required checks. EAO coordinates the work under one primary agent. For example, a ticket workflow can already require separate worktrees and an independent review. EAO uses those assignments and the resulting review when they meet the same requirements. See [workflow composition](../../skills/coordinate-subagents/references/workflow-composition.md).
 
 When you change a request, the primary agent redirects affected assignments and checks work already in progress. If you withdraw a feature, a passing test on a build that included it may no longer cover the remaining change. The primary agent checks which results still apply before delivery.
 
-See [delegation and handoffs](../../skills/engineering-agent-orchestrator/references/delegation-and-state.md) for concurrent work and [verification](../../skills/engineering-agent-orchestrator/references/verification.md) for independent review. The [test selection guidance](../../skills/engineering-agent-orchestrator/references/engineering.md#focused-tests-and-required-gates) explains when existing checks suffice. Standalone roles carry their own instructions so they can work without access to the main skill's references.
+See [delegation and handoffs](../../skills/coordinate-subagents/references/delegation-and-state.md) for concurrent work and [verification](../../skills/coordinate-subagents/references/verification.md) for independent review. The [test selection guidance](../../skills/coordinate-subagents/references/engineering.md#focused-tests-and-required-gates) explains when existing checks suffice. Standalone roles carry their own instructions so they can work without access to the main skill's references.
 
 ## Suggested project instructions
 

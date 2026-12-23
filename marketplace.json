@@ -15,13 +15,13 @@
   },
   "plugins": [
     "engineering-agent-orchestrator",
-    "tauri-v2-desktop",
+    "tauri-v2-development",
     "browser-extension-debugger"
   ],
   "skills": [
-    "engineering-agent-orchestrator",
+    "coordinate-subagents",
     "tauri-v2-desktop",
-    "browser-extension-debug",
+    "debug-live-webextensions",
     "wxt-extension-debug"
   ]
 }

@@ -18,8 +18,8 @@
       }
     },
     {
-      "name": "tauri-v2-desktop",
-      "source": "./adapters/cursor/tauri-v2-desktop",
+      "name": "tauri-v2-development",
+      "source": "./adapters/cursor/tauri-v2-development",
       "description": "Guidance for building, securing, testing, upgrading, and shipping Tauri v2 desktop applications on Windows, macOS, and Linux.",
       "minClientVersions": {
         "cursor": "2.5.0"

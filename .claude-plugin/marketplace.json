@@ -12,7 +12,7 @@
       "source": "./adapters/claude-code/engineering-agent-orchestrator",
       "description": "Coordinate software engineering with optional Researcher, Engineer, and Verifier subagents.",
       "displayName": "Engineering Agent Orchestrator",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "author": {
         "name": "Otto",
         "url": "https://github.com/oovz/plugins"
@@ -32,11 +32,11 @@
       "category": "Productivity"
     },
     {
-      "name": "tauri-v2-desktop",
-      "source": "./adapters/claude-code/tauri-v2-desktop",
+      "name": "tauri-v2-development",
+      "source": "./adapters/claude-code/tauri-v2-development",
       "description": "Guidance for building, securing, testing, upgrading, and shipping Tauri v2 desktop applications on Windows, macOS, and Linux.",
       "displayName": "Tauri v2 Desktop",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "author": {
         "name": "Otto",
         "url": "https://github.com/oovz/plugins"
@@ -62,7 +62,7 @@
       "source": "./adapters/claude-code/browser-extension-debugger",
       "description": "Debug live extensions in Chrome, Edge, Firefox, and macOS Safari, with browser-specific build selection, extension reloads, diagnostics, and WXT hot reload.",
       "displayName": "Browser Extension Debugger",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "author": {
         "name": "Otto",
         "url": "https://github.com/oovz/plugins"

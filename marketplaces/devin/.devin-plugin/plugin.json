@@ -17,7 +17,7 @@
     {
       "source": "git-subdir",
       "url": "https://github.com/oovz/plugins",
-      "path": "adapters/devin/tauri-v2-desktop"
+      "path": "adapters/devin/tauri-v2-development"
     },
     {
       "source": "git-subdir",

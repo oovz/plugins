@@ -1,0 +1,69 @@
+{
+  "$schema": "../../schemas/plugin-manifest.schema.json",
+  "schemaVersion": 2,
+  "id": "tauri-v2-development",
+  "version": "2.1.0",
+  "displayName": "Tauri v2 Desktop",
+  "shortDescription": "Build and ship Tauri v2 apps",
+  "description": "Guidance for building, securing, testing, upgrading, and shipping Tauri v2 desktop applications on Windows, macOS, and Linux.",
+  "license": "MIT",
+  "author": {
+    "name": "Otto",
+    "url": "https://github.com/oovz/plugins"
+  },
+  "keywords": [
+    "tauri",
+    "tauri-v2",
+    "desktop",
+    "rust",
+    "ipc",
+    "capabilities",
+    "testing",
+    "updater",
+    "distribution"
+  ],
+  "category": "Developer Tools",
+  "components": {
+    "skills": [
+      "tauri-v2-desktop"
+    ],
+    "agents": [],
+    "commands": []
+  },
+  "hosts": {
+    "claude-code": {
+      "enabled": true
+    },
+    "codex": {
+      "enabled": true,
+      "icon": "assets/icon.svg",
+      "defaultPrompt": [
+        "Help me debug a failing IPC call in my Tauri v2 desktop app.",
+        "Check what my Tauri v2 app needs before I can ship it."
+      ],
+      "capabilities": [
+        "Read",
+        "Write"
+      ]
+    },
+    "antigravity": {
+      "enabled": true
+    },
+    "oh-my-pi": {
+      "enabled": true
+    },
+    "opencode": {
+      "enabled": true
+    },
+    "devin": {
+      "enabled": true,
+      "icon": "assets/icon.svg"
+    },
+    "portable": {
+      "enabled": true
+    },
+    "cursor": {
+      "enabled": true
+    }
+  }
+}

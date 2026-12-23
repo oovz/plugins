@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { createFixtureMarketplace, execFileAsync, readJson, writeJson } from "./helpers.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../scripts/prepare-plugin-release.mjs", import.meta.url));
-const PLUGIN = "tauri-v2-desktop";
+const PLUGIN = "tauri-v2-development";
 const TAG_PREFIX = "tauri-v";
 const REPOSITORY = "oovz/plugins";
 
@@ -15,12 +15,12 @@ function published(tag, overrides = {}) {
   return { tag_name: tag, published_at: "2026-10-01T00:00:00Z", ...overrides };
 }
 
-async function fixture(t, plugin = PLUGIN) {
+async function fixture(t, plugin = PLUGIN, skillId) {
   const sandbox = await mkdtemp(path.join(os.tmpdir(), "oovz-plugin-release-"));
   t.after(() => rm(sandbox, { recursive: true, force: true }));
   const root = path.join(sandbox, "repository");
   await createFixtureMarketplace(root, [
-    { id: plugin, version: "1.0.0" },
+    { id: plugin, version: "1.0.0", options: { skillId } },
     { id: "other-plugin", version: "2.0.0" },
   ]);
   const git = async (...args) => {
@@ -83,6 +83,35 @@ test("stable plugin notes use the tagged version and list only commits affecting
   const notes = await readFile(path.join(repo.output, "notes.md"), "utf8");
   for (const included of [skill, adapter, target]) assert.ok(notes.includes(`/commit/${included}`), included);
   for (const excluded of [repo.initial, unrelated, cli]) assert.ok(!notes.includes(`/commit/${excluded}`), excluded);
+});
+
+test("plugin notes retain earlier work on renamed plugins, adapters and skills", async (t) => {
+  for (const [prefix, oldId, newId, oldSkill, newSkill] of [
+    ["tauri", "tauri-v2-desktop", PLUGIN, "tauri-v2-desktop", "tauri-v2-desktop"],
+    ["eao", "engineering-agent-orchestrator", "engineering-agent-orchestrator", "engineering-agent-orchestrator", "coordinate-subagents"],
+    ["bed", "browser-extension-debugger", "browser-extension-debugger", "browser-extension-debug", "debug-live-webextensions"],
+  ]) {
+    const repo = await fixture(t, oldId, oldSkill);
+    const baseline = `${prefix}-v1.0.0`;
+    await repo.git("tag", baseline);
+    const commits = [];
+    if (oldId !== newId) {
+      await appendFile(path.join(repo.root, "plugins", oldId, "LICENSE"), "\nUpdate plugin license.\n");
+      commits.push(await repo.commit("docs: update plugin license"));
+      await writeJson(path.join(repo.root, "adapters", "codex", oldId, ".codex-plugin/plugin.json"), { name: oldId });
+      commits.push(await repo.commit("fix: update adapter"));
+    } else {
+      await appendFile(path.join(repo.root, "skills", oldSkill, "SKILL.md"), "\nUpdate instructions.\n");
+      commits.push(await repo.commit("docs: update skill"));
+    }
+    await createFixtureMarketplace(repo.root, [{ id: newId, version: "2.0.0", options: { skillId: newSkill } }]);
+    const source = await repo.commit("refactor: change component identity");
+    const tag = `${prefix}-v2.0.0`;
+    await repo.git("tag", tag);
+    await repo.prepare(tag, source, [published(baseline)]);
+    const notes = await readFile(path.join(repo.output, "notes.md"), "utf8");
+    for (const commit of commits) assert.ok(notes.includes(`/commit/${commit}`), prefix);
+  }
 });
 
 test("the first EAO plugin prerelease skips current and historical CLI tags", async (t) => {

@@ -21,7 +21,7 @@ async function fixture() {
 }
 
 for (const script of [
-  "skills/browser-extension-debug/scripts/find-extension-build.mjs",
+  "skills/debug-live-webextensions/scripts/find-extension-build.mjs",
   "skills/wxt-extension-debug/scripts/find-extension-build.mjs",
 ]) {
   test(`${script} identifies MV2-only output as incompatible with current Chrome`, async (t) => {

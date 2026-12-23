@@ -36,14 +36,9 @@ function claudeTools(agent) {
   return tools.join(", ");
 }
 
-function compact(text, maximum) {
-  const normalized = text.replace(/\s+/g, " ").trim();
-  return normalized.length <= maximum ? normalized : `${normalized.slice(0, maximum - 3).trimEnd()}...`;
-}
-
 export function codexPluginManifest(plugin, repository = plugin.marketplace?.repository ?? plugin.manifest.author.url) {
-  const firstSkill = plugin.skills[0]?.id;
-  const { capabilities, icon } = plugin.manifest.hosts?.codex ?? {};
+  const { id, displayName, description, shortDescription = description } = plugin.manifest;
+  const { capabilities, icon, defaultPrompt } = plugin.manifest.hosts?.codex ?? {};
   const codexComponents = classifyCodexComponents(plugin.manifest.components);
   assert(codexComponents.invalidDestinations.length === 0, `${plugin.manifest.id} has unsupported Codex host-file destinations: ${codexComponents.invalidDestinations.map((file) => file.id).join(", ")}`);
   if (plugin.manifest.hosts?.codex?.enabled === true && capabilities === undefined) {
@@ -54,9 +49,9 @@ export function codexPluginManifest(plugin, repository = plugin.marketplace?.rep
     for (const capability of capabilities) assertSupportedListingText(capability, `${plugin.manifest.id} Codex capability`);
   }
   return {
-    name: plugin.manifest.id,
+    name: id,
     version: plugin.manifest.version,
-    description: plugin.manifest.description,
+    description,
     author: plugin.manifest.author,
     homepage: repository,
     repository,
@@ -66,14 +61,14 @@ export function codexPluginManifest(plugin, repository = plugin.marketplace?.rep
     ...(codexComponents.nativeFiles.some((file) => file.nativeKind === "hooks") ? { hooks: `./${codexComponents.nativeFiles.find((file) => file.nativeKind === "hooks").destination}` } : {}),
     ...(codexComponents.nativeFiles.some((file) => file.nativeKind === "mcpServers") ? { mcpServers: `./${codexComponents.nativeFiles.find((file) => file.nativeKind === "mcpServers").destination}` } : {}),
     interface: {
-      displayName: compact(plugin.manifest.displayName, 30),
-      shortDescription: compact(plugin.manifest.shortDescription ?? plugin.manifest.description, plugin.manifest.shortDescription ? 60 : 30),
-      longDescription: plugin.manifest.description,
+      displayName,
+      shortDescription,
+      longDescription: description,
       developerName: plugin.manifest.author.name,
       category: plugin.manifest.category ?? "Other",
       ...(capabilities === undefined ? {} : { capabilities }),
       ...(icon === undefined ? {} : { logo: `./${icon}`, composerIcon: `./${icon}` }),
-      defaultPrompt: [compact(firstSkill ? `Use $${firstSkill} for this task.` : `Use ${plugin.manifest.displayName} for this task.`, 128)],
+      ...(defaultPrompt === undefined ? {} : { defaultPrompt }),
       websiteURL: repository
     }
   };

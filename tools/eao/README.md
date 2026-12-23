@@ -116,9 +116,13 @@ npx @oovz/eao doctor --host all --project /absolute/path/to/project --json
 
 JSON reports each inventory's scope and each role's path, resolved identity, parse status, and model settings. Warnings appear in `warnings` in JSON mode and on stderr in text mode. A Codex role with an ignored `model_provider` field is flagged with `hasProviderOverride`. Errors honor `--json`, including argument errors. Invalid role files produce a nonzero exit status. Missing files are reported as `incomplete` with exit status 0, and an explicitly supplied project directory must exist.
 
+## Upgrading from EAO 0.16
+
+The skill is now `coordinate-subagents`. Update the `engineering-agent-orchestrator` plugin through your host or replace the standalone skill, then update saved skill mentions. The CLI and the three role filenames are unchanged. Keep your existing model and reasoning settings.
+
 ## Migrating from SEW
 
-The plugin and skill ID changed from `senior-engineering-workflow` to `engineering-agent-orchestrator`. The npm package is now `@oovz/eao` and the executable is `eao`. Update project instructions, scripts, and saved invocations, including any role-specific routing rules.
+Replace `senior-engineering-workflow` with plugin ID `engineering-agent-orchestrator` or standalone skill ID `coordinate-subagents`. The npm package is now `@oovz/eao` and the executable is `eao`. Update project instructions, scripts, and saved invocations, including any role-specific routing rules.
 
 1. Record any model and reasoning overrides from the old role files or run the previous CLI's `doctor --json` in the intended project.
 2. Install the new skill through your host. For direct roles, use the matching install command above and supply the settings you want to keep. Check each project or user scope with `eao doctor --host <host> --json`.

@@ -40,7 +40,7 @@
     "shortDescription": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 60
+      "maxLength": 240
     },
     "license": {
       "type": "string",
@@ -192,6 +192,16 @@
         },
         "icon": {
           "$ref": "#/$defs/relativePath"
+        },
+        "defaultPrompt": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
         },
         "capabilities": {
           "type": "array",

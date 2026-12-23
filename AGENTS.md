@@ -70,7 +70,7 @@ Use the plugin-specific command for a contained change and `--all` for shared sk
 
 ## Working on changes
 
-Use `engineering-agent-orchestrator` when available, choosing the lightest sufficient route. Start with the accepted outcome, applicable instructions, and existing changes. Keep related implementation and immediate validation together; delegate when independent evidence or parallel ownership materially helps.
+Use the Engineering Agent Orchestrator skill (`coordinate-subagents`) when available, choosing the lightest sufficient route. Start with the accepted outcome, applicable instructions, and existing changes. Keep related implementation and immediate validation together; delegate when independent evidence or parallel ownership materially helps.
 
 Read [adding a skill](docs/adding-a-skill.md) or [adding a plugin](docs/adding-a-plugin.md) when changing component structure or host metadata. Identify consuming plugins and targets before editing a shared source. Preserve active contracts and unrelated work; make routine reversible decisions within scope.
 

@@ -17,10 +17,10 @@
       "category": "Productivity"
     },
     {
-      "name": "tauri-v2-desktop",
+      "name": "tauri-v2-development",
       "source": {
         "source": "local",
-        "path": "./adapters/codex/tauri-v2-desktop"
+        "path": "./adapters/codex/tauri-v2-development"
       },
       "policy": {
         "installation": "AVAILABLE",

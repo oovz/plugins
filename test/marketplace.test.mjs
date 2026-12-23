@@ -51,8 +51,8 @@ test("packaging preserves binary skill assets", async (t) => {
   await mkdir(assetDirectory);
   await writeFile(path.join(assetDirectory, "logo.png"), asset);
 
-  await runGenerator(["build", "--plugin", "tauri-v2-desktop", "--host", "portable-agent-skills"], { root, stdout: silent });
-  const packagedAsset = path.join(root, "dist", "portable-agent-skills", "tauri-v2-desktop", ".agents", "skills", "tauri-v2-desktop", "assets", "logo.png");
+  await runGenerator(["build", "--plugin", "tauri-v2-development", "--host", "portable-agent-skills"], { root, stdout: silent });
+  const packagedAsset = path.join(root, "dist", "portable-agent-skills", "tauri-v2-development", ".agents", "skills", "tauri-v2-desktop", "assets", "logo.png");
   assert.deepEqual(await readFile(packagedAsset), asset);
 });
 
@@ -88,6 +88,94 @@ test("Codex MCP validation rejects the obsolete snake_case wrapper", async (t) =
   await copyCanonicalRepository(root);
   await writeFile(path.join(root, "plugins", "browser-extension-debugger", "codex.mcp.json"), "{\"mcp_servers\":{\"browser-extension-firefox\":{\"command\":\"npx\"}}}\n");
   await assert.rejects(validateRepository(root), /must declare at least one MCP server/u);
+});
+
+test("Codex keeps complete listing text without inventing a starter prompt", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "oovz-codex-listing-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await createFixtureMarketplace(root, [{ id: "debug-tools", version: "1.0.0", options: { skillId: "inspect-panel" } }]);
+  const file = path.join(root, "plugins", "debug-tools", "manifest.json");
+  const manifest = await readJson(file);
+  manifest.displayName = "A".repeat(79) + "🔧";
+  manifest.description = "Inspect  the active browser panel and report rendering errors.";
+  await writeFile(file, JSON.stringify(manifest));
+  const { plugins } = await validateRepository(root);
+  const listing = codexPluginManifest(plugins[0]).interface;
+  assert.equal(listing.displayName, manifest.displayName);
+  assert.equal(listing.shortDescription, manifest.description);
+  assert.equal(listing.defaultPrompt, undefined);
+
+  manifest.shortDescription = "B".repeat(239) + "🔧";
+  manifest.description += "\nCheck the console.";
+  await writeFile(file, JSON.stringify(manifest));
+  await runGenerator(["build", "--all", "--host", "codex"], { root, stdout: silent });
+  const built = await readJson(path.join(root, "dist/codex/debug-tools/.codex-plugin/plugin.json"));
+  assert.equal(built.interface.shortDescription, manifest.shortDescription);
+  assert.equal(built.interface.longDescription, manifest.description);
+});
+
+test("Codex plugin starters are independent of bundled skill order", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "oovz-codex-prompts-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await createFixtureMarketplace(root, [
+    { id: "tools", version: "1.0.0", options: { skillId: "check-build" } },
+    { id: "debug", version: "1.0.0", options: { skillId: "inspect-panel" } },
+  ]);
+  const file = path.join(root, "plugins", "tools", "manifest.json");
+  const manifest = await readJson(file);
+  const prompts = ["Check the build.", "Inspect the panel."];
+  manifest.hosts.codex.defaultPrompt = prompts;
+  for (const skills of [["check-build", "inspect-panel"], ["inspect-panel", "check-build"]]) {
+    manifest.components.skills = skills;
+    await writeFile(file, JSON.stringify(manifest));
+    await runGenerator(["build", "--plugin", "tools", "--host", "codex"], { root, stdout: silent });
+    const built = await readJson(path.join(root, "dist/codex/tools/.codex-plugin/plugin.json"));
+    assert.deepEqual(built.interface.defaultPrompt, prompts);
+  }
+});
+
+test("OpenAI packages count the plugin prefix and colon for every bundled skill", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "oovz-codex-skill-name-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const id = "tools";
+  const skillId = "x".repeat(58);
+  await createFixtureMarketplace(root, [
+    { id, version: "1.0.0", options: { skillId } },
+    { id: "alt", version: "1.0.0", options: { skillId: `${skillId}y` } },
+  ]);
+  const { plugins } = await validateRepository(root);
+  const plugin = plugins[0];
+  plugin.manifest.components.skills.push(`${skillId}y`);
+  await writeFile(plugin.manifestFile, JSON.stringify(plugin.manifest));
+  await assert.rejects(validateRepository(root), /tools:.*at most 64/);
+});
+
+test("Codex rejects invalid listing text before generation instead of clipping it", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "oovz-codex-invalid-listing-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await createFixtureMarketplace(root, [{ id: "debug-tools", version: "1.0.0" }]);
+  const file = path.join(root, "plugins", "debug-tools", "manifest.json");
+  const manifest = await readJson(file);
+  for (const [fields, expected] of [
+    [{ displayName: "a".repeat(81) }, /displayName.*80/],
+    [{ shortDescription: "a".repeat(241) }, /shortDescription.*240/],
+    [{ description: "a".repeat(241) }, /shortDescription.*240/],
+    [{ description: "Two\nlines" }, /shortDescription.*single-line/],
+    [{ shortDescription: "Short", description: "Invalid\ttext" }, /description.*control/],
+    [{ shortDescription: "Hidden\u200bspace" }, /shortDescription.*unsupported invisible/],
+    [{ hosts: { codex: { ...manifest.hosts.codex, defaultPrompt: ["Check\nbuilds"] } } }, /defaultPrompt.*single-line/],
+    [{ hosts: { codex: { ...manifest.hosts.codex, defaultPrompt: ["Check  builds", "Check builds"] } } }, /defaultPrompt.*duplicate/],
+  ]) {
+    await writeFile(file, JSON.stringify({ ...manifest, ...fields }));
+    await assert.rejects(validateRepository(root), expected);
+  }
+  // A companion-only Codex target emits no listing.
+  manifest.hosts = { codex: manifest.hosts.codex, "claude-code": manifest.hosts["claude-code"] };
+  manifest.components.skills = [];
+  manifest.displayName = "a".repeat(81);
+  manifest.description = "Two\nlines";
+  await writeFile(file, JSON.stringify(manifest));
+  await validateRepository(root);
 });
 
 test("Codex capability metadata is explicit, scoped, and single-line", async (t) => {

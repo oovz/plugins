@@ -17,7 +17,7 @@ test("Grok Build and Cursor share the installed project skill and its ownership 
   const project = await mkdtemp(path.join(os.tmpdir(), "cursor-marketplace-installer-"));
   t.after(() => rm(project, { recursive: true, force: true }));
   const run = (operation, host) => runInstaller([
-    operation, "--plugin", "tauri-v2-desktop", "--host", host, "--scope", "project", "--project", project,
+    operation, "--plugin", "tauri-v2-development", "--host", host, "--scope", "project", "--project", project,
   ], { root: ROOT, env: { HOME: path.join(project, "home"), XDG_STATE_HOME: path.join(project, "state") }, cwd: project, stdout: { write() {} } });
   const skill = path.join(project, ".cursor", "skills", "tauri-v2-desktop", "SKILL.md");
   await run("install", "grok-build");

@@ -2,9 +2,9 @@
   "$schema": "../../schemas/plugin-manifest.schema.json",
   "schemaVersion": 2,
   "id": "browser-extension-debugger",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "displayName": "Browser Extension Debugger",
-  "shortDescription": "Debug live extensions in Chrome, Edge, Firefox, and Safari.",
+  "shortDescription": "Debug live browser extensions",
   "description": "Debug live extensions in Chrome, Edge, Firefox, and macOS Safari, with browser-specific build selection, extension reloads, diagnostics, and WXT hot reload.",
   "license": "MIT",
   "author": {
@@ -21,7 +21,7 @@
   "category": "Developer Tools",
   "components": {
     "skills": [
-      "browser-extension-debug",
+      "debug-live-webextensions",
       "wxt-extension-debug"
     ],
     "agents": [],
@@ -44,6 +44,10 @@
     "codex": {
       "enabled": true,
       "icon": "assets/icon.svg",
+      "defaultPrompt": [
+        "Help me reproduce a browser extension bug and inspect the failing context.",
+        "Find out why my WXT changes are missing from the running extension."
+      ],
       "capabilities": [
         "Read",
         "Write",

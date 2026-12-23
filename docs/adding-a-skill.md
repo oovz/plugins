@@ -4,7 +4,7 @@ Add a skill under `skills/<skill-id>/` following the [Agent Skills specification
 
 ## 1. Create the skill directory
 
-Use a lowercase kebab-case identifier. The directory and the `name` in `SKILL.md` must match.
+Use a lowercase kebab-case identifier that makes sense on its own. For example, `wxt-extension-debug` names the framework, target and task. The directory and the `name` in `SKILL.md` must match. Check the [host discovery rules](skill-discovery.md) before choosing a name. Some hosts show only names and paths to the model.
 
 ```text
 skills/example-skill/

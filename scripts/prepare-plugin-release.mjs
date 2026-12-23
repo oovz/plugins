@@ -6,17 +6,18 @@ import { prerelease } from "semver";
 import { json, validatePluginManifest } from "./lib/marketplace.mjs";
 import { gitOutput, previousReleaseTag, publishedReleases, releaseSource, renderReleaseNotes, versionFromTag } from "./lib/release-metadata.mjs";
 
+// Former paths only extend the Git history search. The tagged catalog must use the current ID.
 const PLUGINS_BY_PREFIX = new Map([
-  ["eao", "engineering-agent-orchestrator"],
-  ["tauri", "tauri-v2-desktop"],
-  ["bed", "browser-extension-debugger"],
+  ["eao", { id: "engineering-agent-orchestrator", formerPaths: ["skills/engineering-agent-orchestrator"] }],
+  ["tauri", { id: "tauri-v2-development", formerPaths: ["plugins/tauri-v2-desktop", ":(glob)adapters/*/tauri-v2-desktop/**"] }],
+  ["bed", { id: "browser-extension-debugger", formerPaths: ["skills/browser-extension-debug"] }],
 ]);
 
 async function main(args) {
   const [tag, repository, releasesFile, outputDirectory] = args;
   if (args.length !== 4) throw new Error("usage: node scripts/prepare-plugin-release.mjs <tag> <owner/repo> <releases.json> <output-directory>");
   const [abbreviation] = tag.split("-v", 1);
-  const pluginId = PLUGINS_BY_PREFIX.get(abbreviation);
+  const { id: pluginId, formerPaths = [] } = PLUGINS_BY_PREFIX.get(abbreviation) ?? {};
   const prefix = `${abbreviation}-v`;
   const version = versionFromTag(tag, prefix);
   if (!pluginId || !version) {
@@ -42,6 +43,7 @@ async function main(args) {
     pluginPath,
     ...manifest.components.skills.map((id) => `skills/${id}`),
     `:(glob)adapters/*/${pluginId}/**`,
+    ...formerPaths,
   ];
   const notes = await renderReleaseNotes({ root, tag, repository, target, previousTag, paths });
   const install = `[Installation guide](https://github.com/${repository}/blob/${target}/README.md#install-plugins-and-skills)`;

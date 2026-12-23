@@ -2,10 +2,10 @@
   "$schema": "../../schemas/plugin-manifest.schema.json",
   "schemaVersion": 2,
   "id": "engineering-agent-orchestrator",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "displayName": "Engineering Agent Orchestrator",
   "description": "Coordinate software engineering with optional Researcher, Engineer, and Verifier subagents.",
-  "shortDescription": "Coordinate software engineering and independent review",
+  "shortDescription": "Coordinate coding subagents",
   "license": "MIT",
   "author": {
     "name": "Otto",
@@ -23,7 +23,7 @@
   "category": "Productivity",
   "components": {
     "skills": [
-      "engineering-agent-orchestrator"
+      "coordinate-subagents"
     ],
     "agents": [
       {
@@ -81,6 +81,10 @@
     "codex": {
       "enabled": true,
       "icon": "assets/icon.svg",
+      "defaultPrompt": [
+        "Review my implementation plan and identify work that can run in parallel.",
+        "Coordinate an independent review of my changes against the requirements."
+      ],
       "capabilities": [
         "Read",
         "Write"

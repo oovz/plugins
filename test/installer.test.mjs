@@ -54,7 +54,7 @@ test("strict argv and native-only host guidance", async (t) => {
   await assert.rejects(run(base("install", "claude-code", "project", ["--project", ctx.project]), ctx), /claude plugin marketplace add/i);
   await assert.rejects(run(base("install", "gemini-cli", "user"), ctx), /unsupported host gemini-cli/u);
   await assert.rejects(run(base("install", "oh-my-pi", "project", ["--project", ctx.project]), ctx), /omp plugin marketplace add/i);
-  await assert.rejects(run(baseFor("tauri-v2-desktop", "install", "devin", "user"), ctx), /devin plugins install --local \.\/adapters\/devin\/tauri-v2-desktop/u);
+  await assert.rejects(run(baseFor("tauri-v2-development", "install", "devin", "user"), ctx), /devin plugins install --local \.\/adapters\/devin\/tauri-v2-development/u);
 
   const marketplaceRoot = path.join(ctx.root, "renamed-marketplace");
   await createFixtureMarketplace(marketplaceRoot, [{ id: "guidance-plugin", version: "1.0.0" }]);
@@ -75,9 +75,9 @@ test("strict argv and native-only host guidance", async (t) => {
 test("Codex standalone and companion use exact project paths", async (t) => {
   const ctx = await fixture(t);
   await run(base("install", "codex", "project", ["--mode", "standalone", "--project", ctx.project]), ctx);
-  const skill = path.join(ctx.project, ".agents", "skills", PLUGIN, "SKILL.md");
+  const skill = path.join(ctx.project, ".agents", "skills", "coordinate-subagents", "SKILL.md");
   const agent = path.join(ctx.project, ".codex", "agents", `${PLUGIN}-researcher.toml`);
-  assert.deepEqual(await readFile(skill), await readFile(path.join(ROOT, "skills", PLUGIN, "SKILL.md")));
+  assert.deepEqual(await readFile(skill), await readFile(path.join(ROOT, "skills", "coordinate-subagents", "SKILL.md")));
   assert.doesNotMatch(await readFile(agent, "utf8"), /sandbox_mode/);
   await run(base("uninstall", "codex", "project", ["--mode", "standalone", "--project", ctx.project]), ctx);
   await assert.rejects(readFile(skill), /ENOENT/);
@@ -93,7 +93,7 @@ test("Codex companion rejects skill-only plugins before creating ownership state
   const env = { ...process.env, HOME: ctx.home, USERPROFILE: ctx.home, XDG_STATE_HOME: path.join(ctx.home, ".state") };
   await assert.rejects(
     runInstaller(
-      ["install", "--plugin", "tauri-v2-desktop", "--host", "codex", "--scope", "project", "--mode", "companion", "--project", ctx.project, "--dry-run"],
+      ["install", "--plugin", "tauri-v2-development", "--host", "codex", "--scope", "project", "--mode", "companion", "--project", ctx.project, "--dry-run"],
       { root: ROOT, env, cwd: ctx.project, stdout: { write() {} } }
     ),
     (error) => {
@@ -111,7 +111,7 @@ test("Codex standalone dry-run lists skill-only files and license", async (t) =>
   let output = "";
   const env = { ...process.env, HOME: ctx.home, USERPROFILE: ctx.home, XDG_STATE_HOME: path.join(ctx.home, ".state") };
   await runInstaller(
-    ["install", "--plugin", "tauri-v2-desktop", "--host", "codex", "--scope", "project", "--mode", "standalone", "--project", ctx.project, "--dry-run"],
+    ["install", "--plugin", "tauri-v2-development", "--host", "codex", "--scope", "project", "--mode", "standalone", "--project", ctx.project, "--dry-run"],
     { root: ROOT, env, cwd: ctx.project, stdout: { write(value) { output += value; } } }
   );
   assert.match(output, /would write .*\.agents[\\/]skills[\\/]tauri-v2-desktop[\\/]SKILL\.md/);
@@ -135,9 +135,9 @@ test("Codex user scope splits Agent Skills from CODEX_HOME agents", async (t) =>
   const ctx = await fixture(t);
   const codexHome = path.join(ctx.root, "custom-codex");
   await run(base("install", "codex", "user", ["--mode", "standalone"]), { ...ctx, env: { CODEX_HOME: codexHome } });
-  assert.ok(await readFile(path.join(ctx.home, ".agents", "skills", PLUGIN, "SKILL.md")));
+  assert.ok(await readFile(path.join(ctx.home, ".agents", "skills", "coordinate-subagents", "SKILL.md")));
   assert.ok(await readFile(path.join(codexHome, "agents", `${PLUGIN}-researcher.toml`)));
-  await assert.rejects(readFile(path.join(codexHome, "skills", PLUGIN, "SKILL.md")), /ENOENT/);
+  await assert.rejects(readFile(path.join(codexHome, "skills", "coordinate-subagents", "SKILL.md")), /ENOENT/);
 });
 
 test("generic installer ownership records match the current schema", async (t) => {
@@ -173,7 +173,7 @@ test("generic installer preserves a concrete trusted root through staged promoti
   catch (error) { if (["EPERM", "EACCES"].includes(error?.code)) { t.skip("platform does not permit directory aliases"); return; } throw error; }
   const env = { ...process.env, HOME: ctx.home, USERPROFILE: ctx.home, XDG_STATE_HOME: path.join(ctx.home, ".state") };
   await runInstaller(
-    ["install", "--plugin", "tauri-v2-desktop", "--host", "portable-agent-skills", "--scope", "project", "--project", project],
+    ["install", "--plugin", "tauri-v2-development", "--host", "portable-agent-skills", "--scope", "project", "--project", project],
     { root: ROOT, env, cwd: project, stdout: { write() {} } },
   );
   assert.equal(await readFile(path.join(physicalParent, "project", ".agents", "skills", "tauri-v2-desktop", "SKILL.md"), "utf8").then(Boolean), true);
@@ -204,7 +204,7 @@ test("OpenCode rejects the removed variant selector", async (t) => {
 
 test("Antigravity and portable installs use native project/user roots", async (t) => {
   const ctx = await fixture(t);
-  const antigravityPlugin = "tauri-v2-desktop";
+  const antigravityPlugin = "tauri-v2-development";
   await run(
     baseFor(antigravityPlugin, "install", "antigravity", "project", ["--project", ctx.project]),
     ctx,
@@ -235,7 +235,7 @@ test("Antigravity and portable installs use native project/user roots", async (t
   );
   const portableProject = path.join(ctx.root, "portable-project");
   await mkdir(portableProject);
-  await run(baseFor("tauri-v2-desktop", "install", "portable-agent-skills", "project", ["--project", portableProject]), ctx);
+  await run(baseFor("tauri-v2-development", "install", "portable-agent-skills", "project", ["--project", portableProject]), ctx);
   assert.ok(await readFile(path.join(portableProject, ".agents", "skills", "tauri-v2-desktop", "SKILL.md")));
 });
 
@@ -533,7 +533,7 @@ test("Codex mode guidance follows skills, agents, and native host-file component
   t.after(() => rm(root, { recursive: true, force: true }));
   const nativeFile = { path: "native/policy.json", hosts: ["codex"], destination: "hooks/policy.json", content: "{\"hooks\":{\"SessionStart\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"true\"}]}]}}\n" };
   await createFixtureMarketplace(root, [
-    { id: "skill-only", version: "1.0.0", options: { includeAgent: false } },
+    { id: "skill-only", version: "1.0.0", options: { includeAgent: false, skillId: "s".repeat(64) } },
     { id: "agent-only", version: "1.0.0", options: { includeSkill: false } },
     { id: "skill-native", version: "1.0.0", options: { includeAgent: false, hostFile: nativeFile } },
     { id: "agent-native", version: "1.0.0", options: { hostFile: nativeFile } },
@@ -541,6 +541,10 @@ test("Codex mode guidance follows skills, agents, and native host-file component
   ]);
   const env = { ...process.env, HOME: home, USERPROFILE: home, XDG_STATE_HOME: path.join(home, ".state") };
   const args = (plugin, mode) => ["install", "--plugin", plugin, "--host", "codex", "--scope", "project", "--mode", mode, "--project", project];
+
+  // Standalone names have no plugin prefix.
+  await runInstaller(args("skill-only", "standalone"), { root, env, cwd: project, stdout: { write() {} } });
+  assert.ok(await readFile(path.join(project, ".agents", "skills", "s".repeat(64), "SKILL.md")));
 
   let output = "";
   await runInstaller(args("agent-only", "companion"), { root, env, cwd: project, stdout: { write(value) { output += value; } } });

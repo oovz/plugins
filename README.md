@@ -15,10 +15,10 @@ Plugins for coding agents to coordinate engineering work, build Tauri apps, and 
 | Plugin | Plugin ID | What it does |
 | --- | --- | --- |
 | <img src="plugins/engineering-agent-orchestrator/assets/icon.svg" alt="" width="24" height="24"> [Engineering Agent Orchestrator](plugins/engineering-agent-orchestrator/) | `engineering-agent-orchestrator` | Coordinates engineering work with optional Researcher, Engineer, and Verifier roles. |
-| <img src="plugins/tauri-v2-desktop/assets/icon.svg" alt="" width="24" height="24"> [Tauri v2 Desktop](plugins/tauri-v2-desktop/) | `tauri-v2-desktop` | Helps you build, test, upgrade, and ship Tauri v2 desktop apps. |
+| <img src="plugins/tauri-v2-development/assets/icon.svg" alt="" width="24" height="24"> [Tauri v2 Desktop](plugins/tauri-v2-development/) | `tauri-v2-development` | Helps you build, test, upgrade, and ship Tauri v2 desktop apps. |
 | <img src="plugins/browser-extension-debugger/assets/icon.svg" alt="" width="24" height="24"> [Browser Extension Debugger](plugins/browser-extension-debugger/) | `browser-extension-debugger` | Debugs extensions in Chrome, Edge, Firefox, and Safari on macOS. Includes a separate skill for WXT. |
 
-If you only need one skill, [install it on its own](#standalone-skills).
+If you only need one skill, [install it on its own](#standalone-skills). Already installed an earlier version? [Check which IDs changed and how to upgrade](docs/migrating-ids.md).
 
 <a name="install-plugins-and-skills"></a>
 
@@ -49,9 +49,11 @@ codex plugin marketplace add oovz/plugins
 
 If you already have a local checkout, you can run `codex plugin marketplace add .` from its root instead.
 
-Restart the desktop app, open the Plugins Directory, and install your plugin from `otto-plugins`. Start a new chat to use it.
+Restart the desktop app, open the Plugins Directory, and install your plugin from `otto-plugins`. In a new chat, describe your task or select the plugin once in the composer. For example, select **Browser Extension Debugger** and ask why your WXT changes aren't showing up in Firefox.
 
-For Engineering Agent Orchestrator, invoke the skill with `$engineering-agent-orchestrator`. To use the three specialist roles, [install the Codex role files](#install-eao-role-configuration).
+To choose a specific workflow in Codex CLI, type `$` or open `/skills` and select it by name. See [skill discovery](docs/skill-discovery.md#check-codex-discovery) for scripted prompts.
+
+To use Engineering Agent Orchestrator's three specialist roles in Codex, [install the role files](#install-eao-role-configuration).
 
 </details>
 
@@ -75,7 +77,7 @@ In **Add plugin → From repository**, enter `oovz/plugins` and copy the **Subdi
 | Plugin | Subdirectory |
 | --- | --- |
 | Engineering Agent Orchestrator | `adapters/devin/engineering-agent-orchestrator` |
-| Tauri v2 Desktop | `adapters/devin/tauri-v2-desktop` |
+| Tauri v2 Desktop | `adapters/devin/tauri-v2-development` |
 | Browser Extension Debugger | `adapters/devin/browser-extension-debugger` |
 
 Leaving **Subdirectory** blank installs all four standalone skills as one plugin.
@@ -93,7 +95,7 @@ devin plugins install "oovz/plugins#adapters/devin/engineering-agent-orchestrato
 **Tauri v2 Desktop**
 
 ```sh
-devin plugins install "oovz/plugins#adapters/devin/tauri-v2-desktop"
+devin plugins install "oovz/plugins#adapters/devin/tauri-v2-development"
 ```
 
 **Browser Extension Debugger**
@@ -102,7 +104,7 @@ devin plugins install "oovz/plugins#adapters/devin/tauri-v2-desktop"
 devin plugins install "oovz/plugins#adapters/devin/browser-extension-debugger"
 ```
 
-In either client, invoke a skill with `/PLUGIN_ID:SKILL_ID`. For example, `/browser-extension-debugger:browser-extension-debug` starts the browser debugging workflow.
+In either client, invoke a bundled skill with `/PLUGIN_ID:SKILL_ID`. For example, `/browser-extension-debugger:debug-live-webextensions` starts the live debugging workflow.
 
 </details>
 
@@ -157,7 +159,7 @@ omp plugin marketplace add oovz/plugins
 omp plugin install PLUGIN_ID@otto-plugins
 ```
 
-Start a new session to use the plugin.
+Start a new session and describe your task. To select a skill explicitly with skill commands enabled, use `/skill:coordinate-subagents` for EAO or `/skill:wxt-extension-debug` for WXT.
 
 </details>
 
@@ -167,9 +169,9 @@ Each [skill](skills/) includes its instructions, license, and supporting files. 
 
 | Skill ID | Use it to |
 | --- | --- |
-| [`engineering-agent-orchestrator`](skills/engineering-agent-orchestrator/) | Coordinate research, implementation, and review across subagents. |
+| [`coordinate-subagents`](skills/coordinate-subagents/) | Coordinate research, implementation, and review across subagents. |
 | [`tauri-v2-desktop`](skills/tauri-v2-desktop/) | Build, debug, and upgrade Tauri v2 desktop apps. |
-| [`browser-extension-debug`](skills/browser-extension-debug/) | Inspect extension pages, content scripts, and background processes in a running browser. |
+| [`debug-live-webextensions`](skills/debug-live-webextensions/) | Inspect extension pages, content scripts, and background processes in a running browser. |
 | [`wxt-extension-debug`](skills/wxt-extension-debug/) | Troubleshoot WXT builds, generated manifests, and hot reload. |
 
 <details>
@@ -202,7 +204,7 @@ Replace `wxt-extension-debug` with any skill ID above and `codex` with your [age
 
 ## Install EAO role configuration
 
-The [Engineering Agent Orchestrator plugin](plugins/engineering-agent-orchestrator/) provides the main skill. The separate `@oovz/eao` CLI installs the Researcher, Engineer, and Verifier role files. Skip this step if your plugin already provides the roles, as it does in Devin Local.
+The [Engineering Agent Orchestrator plugin](plugins/engineering-agent-orchestrator/) provides `coordinate-subagents`. The separate `@oovz/eao` CLI installs the Researcher, Engineer, and Verifier role files. Skip this step if your plugin already provides the roles, as it does in Devin Local and Oh My Pi.
 
 <details>
 <summary><strong>Install and configure roles</strong></summary>
@@ -245,4 +247,4 @@ Run the installation or build command from this directory. Replace `/absolute/pa
 
 ## Documentation
 
-[Add a skill](docs/adding-a-skill.md) · [Add a plugin](docs/adding-a-plugin.md) · [EAO CLI guide](tools/eao/README.md)
+[Skill discovery by host](docs/skill-discovery.md) · [Add a skill](docs/adding-a-skill.md) · [Add a plugin](docs/adding-a-plugin.md) · [EAO CLI guide](tools/eao/README.md)

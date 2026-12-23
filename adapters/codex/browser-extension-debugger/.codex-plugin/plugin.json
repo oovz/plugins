@@ -1,6 +1,6 @@
 {
   "name": "browser-extension-debugger",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Debug live extensions in Chrome, Edge, Firefox, and macOS Safari, with browser-specific build selection, extension reloads, diagnostics, and WXT hot reload.",
   "author": {
     "name": "Otto",
@@ -20,7 +20,7 @@
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "Browser Extension Debugger",
-    "shortDescription": "Debug live extensions in Chrome, Edge, Firefox, and Safari.",
+    "shortDescription": "Debug live browser extensions",
     "longDescription": "Debug live extensions in Chrome, Edge, Firefox, and macOS Safari, with browser-specific build selection, extension reloads, diagnostics, and WXT hot reload.",
     "developerName": "Otto",
     "category": "Developer Tools",
@@ -32,7 +32,8 @@
     "logo": "./assets/icon.svg",
     "composerIcon": "./assets/icon.svg",
     "defaultPrompt": [
-      "Use $browser-extension-debug for this task."
+      "Help me reproduce a browser extension bug and inspect the failing context.",
+      "Find out why my WXT changes are missing from the running extension."
     ],
     "websiteURL": "https://github.com/oovz/plugins"
   }

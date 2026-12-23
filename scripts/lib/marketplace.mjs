@@ -8,11 +8,11 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 export const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const SEMVER_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 const WINDOWS_DEVICE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
-const CAPABILITY_CONTROL_CHARACTER = /[\u0000-\u001f\u007f\u0085\u2028\u2029]/u;
-const CAPABILITY_DEFAULT_IGNORABLE = /\p{Default_Ignorable_Code_Point}/u;
-const CAPABILITY_EMOJI = /\p{Emoji}/u;
-const CAPABILITY_EXTENDED_PICTOGRAPHIC = /\p{Extended_Pictographic}/u;
-const CAPABILITY_VISIBLE_CHARACTER = /[\p{L}\p{N}\p{P}\p{S}\p{Zs}]/u;
+const LISTING_CONTROL_CHARACTER = /[\p{Cc}\u2028\u2029]/u;
+const LISTING_DEFAULT_IGNORABLE = /\p{Default_Ignorable_Code_Point}/u;
+const LISTING_EMOJI = /\p{Emoji}/u;
+const LISTING_EXTENDED_PICTOGRAPHIC = /\p{Extended_Pictographic}/u;
+const LISTING_VISIBLE_CHARACTER = /[\p{L}\p{N}\p{P}\p{S}\p{Zs}]/u;
 
 function codexNativeComponentKind(destination) {
   if (/^hooks\/[^/]+\.json$/i.test(destination)) return "hooks";
@@ -57,35 +57,36 @@ function assertWellFormedUnicode(value, label) {
   }
 }
 
-function supportedCapabilityFormatting(characters, index) {
+function supportedListingFormatting(characters, index) {
   const current = characters[index];
   if (current === "\u200d") {
     let previousIndex = index - 1;
     if (/\p{Emoji_Modifier}/u.test(characters[previousIndex] ?? "")) previousIndex -= 1;
     if (characters[previousIndex] === "\ufe0e" || characters[previousIndex] === "\ufe0f") previousIndex -= 1;
-    return CAPABILITY_EXTENDED_PICTOGRAPHIC.test(characters[previousIndex] ?? "")
-      && CAPABILITY_EXTENDED_PICTOGRAPHIC.test(characters[index + 1] ?? "");
+    return LISTING_EXTENDED_PICTOGRAPHIC.test(characters[previousIndex] ?? "")
+      && LISTING_EXTENDED_PICTOGRAPHIC.test(characters[index + 1] ?? "");
   }
   if (current === "\ufe0e" || current === "\ufe0f") {
-    return CAPABILITY_EMOJI.test(characters[index - 1] ?? "");
+    return LISTING_EMOJI.test(characters[index - 1] ?? "");
   }
   return false;
 }
 
-export function assertSupportedListingText(value, label) {
+export function assertSupportedListingText(value, label, maximum = 120, { multiline = false } = {}) {
   assert(typeof value === "string", `${label} must be a string`);
   assertWellFormedUnicode(value, label);
   const characters = [...value];
   for (const [index, character] of characters.entries()) {
-    if (CAPABILITY_DEFAULT_IGNORABLE.test(character)) {
-      assert(supportedCapabilityFormatting(characters, index), `${label} contains unsupported invisible or unattached zero-width joiner formatting`);
+    if (LISTING_DEFAULT_IGNORABLE.test(character)) {
+      assert(supportedListingFormatting(characters, index), `${label} contains unsupported invisible or unattached zero-width joiner formatting`);
     }
   }
   const normalized = value.normalize("NFKC");
   assert(normalized.trim().length > 0, `${label} must not be empty after normalization`);
-  assert(!CAPABILITY_CONTROL_CHARACTER.test(value), `${label} must be single-line text without control characters`);
-  assert(CAPABILITY_VISIBLE_CHARACTER.test(normalized), `${label} must contain visible text`);
-  assert(characters.length <= 120, `${label} must be at most 120 characters`);
+  const line = multiline ? value.replace(/[\r\n]/gu, "") : value;
+  assert(!LISTING_CONTROL_CHARACTER.test(line), `${label} must be ${multiline ? "" : "single-line "}text without control characters`);
+  assert(LISTING_VISIBLE_CHARACTER.test(normalized), `${label} must contain visible text`);
+  assert(characters.length <= maximum, `${label} must be at most ${maximum} characters`);
   return normalized;
 }
 
@@ -250,10 +251,10 @@ export function validatePluginManifest(manifest, directoryName) {
   assert(SEMVER_PATTERN.test(manifest.version), `invalid semantic version: ${manifest.version}`);
   for (const key of ["displayName", "description", "license"]) assert(typeof manifest[key] === "string" && manifest[key].trim(), `${key} is required`);
   assert(manifest.id.length <= 64, "plugin id must be at most 64 characters");
-  assert(manifest.description.length <= 1024, "plugin description must be at most 1024 characters");
-  if (manifest.shortDescription !== undefined) assert(typeof manifest.shortDescription === "string" && manifest.shortDescription.trim() && manifest.shortDescription.length <= 60, "shortDescription must be a 1-60 character string when present");
+  assert([...manifest.description].length <= 1024, "plugin description must be at most 1024 characters");
+  if (manifest.shortDescription !== undefined) assert(typeof manifest.shortDescription === "string" && manifest.shortDescription.trim() && [...manifest.shortDescription].length <= 240, "shortDescription must be a 1-240 character string when present");
   assert(manifest.author && typeof manifest.author.name === "string" && manifest.author.name.trim(), "author.name is required");
-  assert(manifest.author.name.length <= 120, "author.name must be at most 120 characters");
+  assert([...manifest.author.name].length <= 120, "author.name must be at most 120 characters");
   assert(manifest.components && typeof manifest.components === "object", "components is required");
   for (const kind of ["skills", "agents", "commands"]) assert(Array.isArray(manifest.components[kind]), `components.${kind} must be an array`);
   if (manifest.components.hostFiles !== undefined) assert(Array.isArray(manifest.components.hostFiles), "components.hostFiles must be an array");
@@ -354,7 +355,7 @@ export async function inspectSkill(skill) {
   assert(ID_PATTERN.test(parsed.frontmatter.name) && parsed.frontmatter.name.length <= 64, `skill ${skill.id} has an invalid Agent Skills name`);
   assert(parsed.frontmatter.name === skill.id, `skill ${skill.id} frontmatter name must match its catalog id`);
   assert(path.basename(skill.directory) === skill.id, `skill ${skill.id} directory must match its id`);
-  assert(typeof parsed.frontmatter.description === "string" && parsed.frontmatter.description.trim().length > 0 && parsed.frontmatter.description.length <= 1024, `skill ${skill.id} must have a 1-1024 character description`);
+  assert(typeof parsed.frontmatter.description === "string" && parsed.frontmatter.description.trim().length > 0 && [...parsed.frontmatter.description].length <= 1024, `skill ${skill.id} must have a 1-1024 character description`);
   if (parsed.frontmatter.license !== undefined) assert(typeof parsed.frontmatter.license === "string" && parsed.frontmatter.license.trim(), `skill ${skill.id} license must be a non-empty string`);
   if (parsed.frontmatter.compatibility !== undefined) assert(typeof parsed.frontmatter.compatibility === "string" && parsed.frontmatter.compatibility.trim().length > 0 && parsed.frontmatter.compatibility.length <= 500, `skill ${skill.id} compatibility must be a 1-500 character string`);
   if (parsed.frontmatter.metadata !== undefined) {

@@ -1,4 +1,0 @@
-interface:
-  display_name: "Engineering Agent Orchestrator"
-  short_description: "Coordinate software engineering and independent review"
-  default_prompt: "Use $engineering-agent-orchestrator for this software engineering task. Coordinate independent work and verify the requested outcome."

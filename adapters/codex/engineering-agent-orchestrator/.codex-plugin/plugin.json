@@ -1,6 +1,6 @@
 {
   "name": "engineering-agent-orchestrator",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "description": "Coordinate software engineering with optional Researcher, Engineer, and Verifier subagents.",
   "author": {
     "name": "Otto",
@@ -21,7 +21,7 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Engineering Agent Orchestrator",
-    "shortDescription": "Coordinate software engineering and independent review",
+    "shortDescription": "Coordinate coding subagents",
     "longDescription": "Coordinate software engineering with optional Researcher, Engineer, and Verifier subagents.",
     "developerName": "Otto",
     "category": "Productivity",
@@ -32,7 +32,8 @@
     "logo": "./assets/icon.svg",
     "composerIcon": "./assets/icon.svg",
     "defaultPrompt": [
-      "Use $engineering-agent-orchestrator for this task."
+      "Review my implementation plan and identify work that can run in parallel.",
+      "Coordinate an independent review of my changes against the requirements."
     ],
     "websiteURL": "https://github.com/oovz/plugins"
   }

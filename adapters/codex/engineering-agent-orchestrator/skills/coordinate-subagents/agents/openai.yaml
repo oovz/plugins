@@ -1,0 +1,4 @@
+interface:
+  display_name: "Coordinate Subagents"
+  short_description: "Coordinate software engineering and independent review"
+  default_prompt: "Use $coordinate-subagents to organize the engineering work and verify the requested outcome."

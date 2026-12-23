@@ -1,7 +1,7 @@
 {
   "name": "engineering-agent-orchestrator",
   "displayName": "Engineering Agent Orchestrator",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "description": "Coordinate software engineering with optional Researcher, Engineer, and Verifier subagents.",
   "author": {
     "name": "Otto"

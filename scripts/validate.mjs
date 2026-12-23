@@ -4,7 +4,7 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { parse as parseToml } from "smol-toml";
 import { allHostTargets, renderHost, resolveHost, supportsHost } from "./lib/hosts.mjs";
-import { assert, classifyCodexComponents, discoverMarketplace, flatAgentId, inspectPlugin, inspectSkill, parseFrontmatter, ROOT } from "./lib/marketplace.mjs";
+import { assert, assertSupportedListingText, classifyCodexComponents, discoverMarketplace, flatAgentId, inspectPlugin, inspectSkill, parseFrontmatter, ROOT } from "./lib/marketplace.mjs";
 import { assertCatalogMatchesSchemas } from "./lib/schema.mjs";
 
 const ANTIGRAVITY_TOOLS = new Set(["view_file", "list_dir", "find_by_name", "grep_search", "write_to_file", "replace_file_content", "multi_replace_file_content", "run_command", "search_web", "read_url_content", "invoke_subagent", "ask_question"]);
@@ -148,6 +148,28 @@ function validateRenderedAgent(plugin, agent, target, artifacts) {
   }
 }
 
+function validateCodexPackageText(plugin, manifest) {
+  // Package limits apply to native bundles. Public directory submission has tighter limits.
+  const label = `${manifest.name} Codex`;
+  const subtitle = plugin.manifest.shortDescription === undefined
+    ? "subtitle (set a separate shortDescription)"
+    : "shortDescription";
+  assertSupportedListingText(manifest.interface.displayName, `${label} displayName`, 80);
+  assertSupportedListingText(manifest.interface.shortDescription, `${label} ${subtitle}`, 240);
+  assertSupportedListingText(manifest.description, `${label} description`, 1024, { multiline: true });
+  assertSupportedListingText(manifest.interface.developerName, `${label} author.name`, 120);
+  const prompts = new Set();
+  for (const prompt of manifest.interface.defaultPrompt ?? []) {
+    const key = assertSupportedListingText(prompt, `${label} defaultPrompt`, 512).trim().replace(/\s+/gu, " ");
+    assert(!prompts.has(key), `${label} defaultPrompt contains duplicate starter prompts`);
+    prompts.add(key);
+  }
+  for (const skill of plugin.skills) {
+    const name = `${manifest.name}:${skill.id}`;
+    assert(name.length <= 64, `OpenAI package skill name ${name} must be at most 64 characters including the plugin name and colon`);
+  }
+}
+
 async function validatePlugin(plugin) {
   const localLicense = plugin.license.content.toString("utf8");
   assert(localLicense.trim().length > 0, `${plugin.manifest.id} plugin-local LICENSE is empty`);
@@ -177,9 +199,12 @@ async function validatePlugin(plugin) {
     for (const agent of plugin.agents) validateRenderedAgent(plugin, agent, target, artifacts);
     for (const skill of plugin.skills) {
       const prefix = target.id === "opencode" ? ".opencode/skills" : target.id === "portable-agent-skills" ? ".agents/skills" : "skills";
-      for (const file of skill.files) assert(artifacts.has(path.posix.join(prefix, skill.id, file.relative)), `${target.id} bundle omits ${skill.id}/${file.relative}`);
-      const skillLicense = skill.files.find((file) => file.relative === "LICENSE")?.content.toString("utf8");
-      assert(skillLicense && artifacts.get(path.posix.join(prefix, skill.id, "LICENSE"))?.toString("utf8") === skillLicense, `${target.id} bundle skill ${skill.id} lacks its canonical license`);
+      for (const file of skill.files) {
+        const bundled = artifacts.get(path.posix.join(prefix, skill.id, file.relative));
+        assert(bundled, `${target.id} bundle omits ${skill.id}/${file.relative}`);
+        assert(bundled.equals(file.content), `${target.id} bundle changes ${skill.id}/${file.relative}`);
+      }
+      assert(artifacts.get(path.posix.join(prefix, skill.id, "LICENSE"))?.length, `${target.id} bundle skill ${skill.id} lacks its canonical license`);
     }
     if (target.id === "claude-code") {
       const manifest = JSON.parse(artifacts.get(".claude-plugin/plugin.json"));
@@ -194,6 +219,7 @@ async function validatePlugin(plugin) {
     }
     if (target.id === "codex") {
       const manifest = JSON.parse(artifacts.get(".codex-plugin/plugin.json"));
+      validateCodexPackageText(plugin, manifest);
       const skills = plugin.skills.length > 0 ? "./skills/" : undefined;
       const codexComponents = classifyCodexComponents(plugin.manifest.components);
       const hooks = codexComponents.nativeFiles.find((file) => file.nativeKind === "hooks");

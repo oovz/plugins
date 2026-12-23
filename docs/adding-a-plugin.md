@@ -43,6 +43,7 @@ Include a `LICENSE` file for the plugin and a license for each bundled skill.
   "id": "example-plugin",
   "version": "1.0.0",
   "displayName": "Example Plugin",
+  "shortDescription": "Check repository changes",
   "description": "A concise description of the reusable capability.",
   "license": "MIT",
   "author": {
@@ -78,6 +79,7 @@ Include a `LICENSE` file for the plugin and a license for each bundled skill.
     "claude-code": { "enabled": true },
     "codex": {
       "enabled": true,
+      "defaultPrompt": ["Review the changes in this repository and summarize the risks."],
       "capabilities": ["Read", "Write"]
     },
     "cursor": { "enabled": true },
@@ -102,7 +104,11 @@ The manifest capabilities feed host renderers:
 | `steps` | Must be `null`; do not invent a cross-host cap |
 | `permissionPolicy` | `explicit` renders capability-derived host restrictions; `inherit` omits plugin-added permission, tool, and sandbox restrictions |
 
-For a Codex-enabled plugin, `hosts.codex.capabilities` is required. These single-line listing labels describe the install surface only; they do not grant runtime tools or override sandbox or approval policy. Do not place `capabilities` under another host, and do not derive the list from agent workspace settings.
+For a Codex-enabled plugin, write a single-line `shortDescription` for the listing. If omitted, the renderer uses the full `description` when it fits on one line within the package limit. Otherwise validation asks for a separate subtitle. Check the [package and public listing limits](skill-discovery.md#openai-package-and-directory-limits), including the length of each `plugin-id:skill-id` pair.
+
+Optionally set `hosts.codex.defaultPrompt` to an array of one to three distinct, single-line requests. Write tasks a user can start from the plugin picker. Leave skill selection to the host and keep explicit skill mentions in the skill's own metadata. Without this field the renderer omits starter prompts. Skill order has no effect on them.
+
+`hosts.codex.capabilities` is required for Codex. These single-line listing labels describe the install surface. They grant no runtime tools and leave sandbox and approval policy unchanged. Do not place `capabilities` under another host or derive them from agent workspace settings.
 
 To display a plugin icon in ChatGPT, save a square image under the source plugin's `assets/` directory and set `hosts.codex.icon` to its plugin-relative path, such as `assets/icon.svg`. The Codex bundle includes the image and references it through `interface.logo` and `interface.composerIcon`. Use SVG, PNG, JPEG, or WebP at 48 × 48 pixels or larger. [OpenAI icon requirements](https://developers.openai.com/plugins/deploy/submission#icons)
 
@@ -170,7 +176,7 @@ Generation also lists each enabled Devin adapter as an optional `git-subdir` sou
 
 The portable bundle retains the project discovery prefix: its skills are below `.agents/skills/<skill-id>/`, not a top-level `skills/` directory.
 
-To install all skills from a portable bundle into a project, use the plugin ID (`tauri-v2-desktop` or `browser-extension-debugger`). For a single skill, follow the [standalone installation guide](../README.md#standalone-skills).
+To install all skills from a portable bundle into a project, use the plugin ID (`tauri-v2-development` or `browser-extension-debugger`). For a single skill, follow the [standalone installation guide](../README.md#standalone-skills).
 
 ```sh
 node scripts/install.mjs install --plugin PLUGIN_ID --host portable-agent-skills --scope project --project /absolute/path/to/project

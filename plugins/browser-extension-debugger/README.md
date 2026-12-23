@@ -13,20 +13,26 @@ Use the plugin ID `browser-extension-debugger` with the [installation route for 
 | Firefox | Mozilla Firefox MCP or web-ext and the Add-on Debugger. The native Codex bundle configures Firefox MCP. |
 | Safari on macOS | Temporary extensions and Web Inspector. Safari 27 or Safari Technology Preview 247 supports optional MCP page inspection. |
 
-See the [Chrome and Edge](../../skills/browser-extension-debug/references/chromium.md), [Firefox](../../skills/browser-extension-debug/references/firefox.md), and [Safari](../../skills/browser-extension-debug/references/safari.md) setup guides for installation, debugging, and shutdown.
+See the [Chrome and Edge](../../skills/debug-live-webextensions/references/chromium.md), [Firefox](../../skills/debug-live-webextensions/references/firefox.md), and [Safari](../../skills/debug-live-webextensions/references/safari.md) setup guides for installation, debugging, and shutdown.
+
+### Upgrading
+
+The live debugging skill is now `debug-live-webextensions`. The plugin ID and `wxt-extension-debug` are unchanged. [Migrate an existing installation](../../docs/migrating-ids.md) and refresh the WXT skill so it can find the renamed workflow.
 
 ### Upgrade from Chrome Extension Debugger
 
 Uninstall `chrome-extension-debugger` through the harness you used to install it, refresh the marketplace, and install `browser-extension-debugger`. If you used the repository installer, run `node scripts/install.mjs uninstall --plugin chrome-extension-debugger` with your original `--host`, `--scope`, and any `--project` or Codex `--mode` options before installing the new ID.
 
-Replace standalone copies of `chrome-extension-debug` with `browser-extension-debug`. Update saved prompts to use that new skill name. Reinstall `wxt-extension-debug` to get its cross-browser workflow. If you customized the old Codex plugin's Chrome MCP entry, use the [Chrome and Edge setup guide](../../skills/browser-extension-debug/references/chromium.md) to configure it for the new workflow.
+Replace standalone copies of `chrome-extension-debug` with `debug-live-webextensions`. Update saved prompts to use that new skill name. Reinstall `wxt-extension-debug` to get its cross-browser workflow. If you customized the old Codex plugin's Chrome MCP entry, use the [Chrome and Edge setup guide](../../skills/debug-live-webextensions/references/chromium.md) to configure it for the new workflow.
 
-For an installation still on `chrome-extension-tester`, use that ID in the uninstall step. Replace `chrome-extension-test` and `wxt-extension-test` in saved prompts with `browser-extension-debug` and `wxt-extension-debug`.
+For an installation still on `chrome-extension-tester`, use that ID in the uninstall step. Replace `chrome-extension-test` and `wxt-extension-test` in saved prompts with `debug-live-webextensions` and `wxt-extension-debug`.
 
 ## Use the skills
 
+Select **Browser Extension Debugger** once and describe the problem. If you want to choose the workflow yourself, use the live debugging skill for browser interactions and the WXT skill for generated output and hot reload.
+
 ```text
-Use browser-extension-debug to reproduce the popup bug through the toolbar action in Chrome and Firefox. Verify the fix in both browsers.
+Use debug-live-webextensions to reproduce the popup bug through the toolbar action in Chrome and Firefox. Verify the fix in both browsers.
 ```
 
 ```text
