@@ -321,6 +321,38 @@ test("dry-run previews install, update, and uninstall while a writer holds the l
   await assert.rejects(run([...base("update", "codex", "project", extra), "--dry-run"], ctx), /modified/);
 });
 
+test("a skill rename previews both paths and removes only the previous managed files", async (t) => {
+  const ctx = await fixture(t);
+  const id = "debug-tools";
+  const env = { HOME: ctx.home, XDG_STATE_HOME: path.join(ctx.home, ".state") };
+  const install = async (operation, skillId, extra = []) => {
+    const root = path.join(ctx.root, skillId);
+    let output = "";
+    await runInstaller(baseFor(id, operation, "opencode", "project", extra), {
+      root, env, cwd: ctx.project, stdout: { write(value) { output += value; } },
+    });
+    return output;
+  };
+  for (const skillId of ["debug-old", "debug-new"]) {
+    await createFixtureMarketplace(path.join(ctx.root, skillId), [{ id, version: "1.0.0", options: { skillId } }]);
+  }
+  await install("install", "debug-old");
+  const skills = path.join(ctx.project, ".opencode", "skills");
+  const old = path.join(skills, "debug-old", "SKILL.md");
+  const next = path.join(skills, "debug-new", "SKILL.md");
+  const local = path.join(skills, "debug-old", "local.txt");
+  await writeFile(local, "user notes");
+  const preview = await install("update", "debug-new", ["--dry-run"]);
+  assert.match(preview, /would remove .*debug-old[\\/]SKILL\.md/i);
+  assert.match(preview, /would write .*debug-new[\\/]SKILL\.md/i);
+  assert.ok(await readFile(old));
+  await assert.rejects(readFile(next), /ENOENT/);
+  await install("update", "debug-new");
+  await assert.rejects(readFile(old), /ENOENT/);
+  assert.ok(await readFile(next));
+  assert.equal(await readFile(local, "utf8"), "user notes");
+});
+
 test("dry-run works with read-only ownership state without creating directories", async (t) => {
   if (process.platform === "win32" || process.getuid?.() === 0) {
     t.skip("requires POSIX permission enforcement");

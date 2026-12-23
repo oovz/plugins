@@ -426,8 +426,9 @@ export async function runInstaller(argv, options = {}) {
     const record = await readRecord(plan.recordFile);
     const actions = await preflight(args, plan, record);
     for (const notice of plan.notices) stdout.write(`note: ${notice}\n`);
-    const verb = args.operation === "uninstall" ? "remove" : "write";
-    for (const file of args.operation === "uninstall" ? actions.removals : actions.writes.map(({ destination }) => destination)) stdout.write(`${args.dryRun ? "would " : ""}${verb} ${file}\n`);
+    const prefix = args.dryRun ? "would " : "";
+    for (const { destination } of actions.writes) stdout.write(`${prefix}write ${destination}\n`);
+    for (const destination of actions.removals) stdout.write(`${prefix}remove ${destination}\n`);
     if (!args.dryRun) {
       const commitResult = await commit(plan, record, actions, args.operation);
       for (const failure of commitResult?.cleanupFailures ?? []) stdout.write(`warning: cleanup incomplete; retained ${failure.operation} at ${failure.path}: ${failure.message}\n`);
