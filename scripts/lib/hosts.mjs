@@ -140,25 +140,43 @@ function renderCodex(plugin) {
   return [...artifacts, ...hostFiles(plugin, "codex")];
 }
 
-const ANTIGRAVITY_READ_TOOLS = ["view_file", "list_dir", "find_by_name", "grep_search"];
 function antigravityTools(agent) {
-  const result = [...ANTIGRAVITY_READ_TOOLS];
-  if (agent.workspace === "workspace-write") result.push("write_to_file", "replace_file_content", "multi_replace_file_content");
-  if (agent.shell) result.push("run_command");
-  if (agent.external) result.push("search_web", "read_url_content");
+  const result = ["read_file"];
+  if (agent.workspace === "workspace-write") result.push("write_file", "edit_file");
+  if (agent.shell) result.push("run_command", "manage_task");
+  if (agent.external) result.push("search_web");
   if (agent.delegates) result.push("invoke_subagent");
   if (agent.question) result.push("ask_question");
   return result;
 }
 
 function renderAntigravity(plugin) {
+  const { id, displayName, version, description, author, license, keywords, hosts } = plugin.manifest;
+  const { suggestedPrompts } = hosts.antigravity;
+  const icon = plugin.icons.antigravity;
+  const repository = plugin.marketplace?.repository;
+  const readme = [`# ${displayName}`, description];
+  if (plugin.skills.length) {
+    readme.push("## Skills", plugin.skills.map((skill) => `- \`/${skill.id}\` — ${skill.frontmatter.description}`).join("\n"));
+  }
+  if (plugin.agents.length) {
+    readme.push("## Subagents", plugin.agents.map((agent) => `- \`${flatAgentId(id, agent.id)}\` — ${agent.description}`).join("\n"));
+  }
+  if (suggestedPrompts) readme.push("## Try asking", suggestedPrompts.map((prompt) => `- ${prompt}`).join("\n"));
   const artifacts = [
     {
       path: "plugin.json",
-      content: json({ name: plugin.manifest.id, description: plugin.manifest.description })
+      content: json({
+        $schema: "https://antigravity.google/schemas/v1/plugin.json",
+        name: id, displayName, version, description, author,
+        homepage: repository, repository, license, keywords,
+        logo: icon?.path, suggestedPrompts
+      })
     },
+    { path: "README.md", content: `${readme.join("\n\n")}\n` },
     ...skills(plugin)
   ];
+  if (icon) artifacts.push(icon);
   for (const agent of plugin.agents) {
     const flatId = flatAgentId(plugin.manifest.id, agent.id);
     const frontmatter = {

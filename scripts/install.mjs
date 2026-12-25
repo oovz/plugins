@@ -8,8 +8,8 @@ import { fileURLToPath } from "node:url";
 import { renderHost, resolveHost } from "./lib/hosts.mjs";
 import { assert, classifyCodexComponents, discoverMarketplace, inspectPlugin, json, ROOT, within } from "./lib/marketplace.mjs";
 import { assertCatalogMatchesSchemas } from "./lib/schema.mjs";
-import { acquireManagedLock, assertSafePath as assertManagedSafePath, capturePathAnchor, commitManagedOperation, isContained as isManagedContained } from "./lib/managed-files.mjs";
-import { antigravityPluginRoot } from "./lib/host-paths.mjs";
+import { acquireManagedLock, assertSafePath as assertManagedSafePath, capturePathAnchor, commitManagedOperation, isContained as isManagedContained, pathInfo } from "./lib/managed-files.mjs";
+import { ANTIGRAVITY_SHADOW_MANIFESTS, antigravityPluginRoot, legacyAntigravityPluginRoot } from "./lib/host-paths.mjs";
 
 export const USAGE = `Usage:
   node scripts/install.mjs <install|update|uninstall> --plugin <id> --host <host> --scope <project|user> [options]
@@ -110,9 +110,13 @@ function resolveOwnershipContext(args, env = process.env, cwd = process.cwd()) {
   } else if (args.host === "cursor") {
     trustedRoots.add(args.scope === "project" ? path.join(project, ".cursor") : path.join(home, ".cursor"));
   } else if (args.host === "antigravity") {
-    const pluginRoot = antigravityPluginRoot(args.scope, project, home, args.plugin);
-    trustedRoots.add(pluginRoot);
-    prunableRoots.push(pluginRoot);
+    prunableRoots.push(antigravityPluginRoot(args.scope, project, home, args.plugin));
+    // Previous user installs are removal candidates only. The normal update
+    // transaction writes the current bundle and retires unchanged owned files.
+    if (args.scope === "user" && (args.operation === "update" || args.operation === "uninstall")) {
+      prunableRoots.push(legacyAntigravityPluginRoot(home, args.plugin));
+    }
+    for (const root of prunableRoots) trustedRoots.add(root);
   } else if (args.host === "portable-agent-skills") {
     trustedRoots.add(path.join(scopeRoot, ".agents", "skills"));
   }
@@ -326,6 +330,13 @@ async function preflight(args, plan, record) {
   for (const file of writes) {
     const root = trustedRootFor(file.destination, plan.trustedRoots);
     await assertNoSymlinkPath(file.destination, root, planAnchor(plan, root));
+    if (args.host === "antigravity" && file.path === "plugin.json") {
+      for (const relative of ANTIGRAVITY_SHADOW_MANIFESTS) {
+        const manifest = path.join(root, relative);
+        await assertNoSymlinkPath(manifest, root, planAnchor(plan, root));
+        if (await pathInfo(manifest)) throw new Error(`Antigravity would ignore the installed plugin.json because this manifest takes precedence: ${manifest}`);
+      }
+    }
     const owner = record.files[ownershipKey(file.destination)];
     if (owner && !sameIdentity(owner, plan.identity)) throw new Error(`destination is owned by another plugin or install mode: ${file.destination}`);
     const current = await fileHash(file.destination);
@@ -386,6 +397,7 @@ async function pruneEmptyOwnedDirectories(plan, removals) {
     }
   }
   for (const directory of plan.prunableRoots ?? []) {
+    if (!removals.some((destination) => isManagedContained(directory, destination))) continue;
     const boundary = path.dirname(directory);
     await assertNoSymlinkPath(directory, boundary, planAnchor(plan, boundary));
     try {

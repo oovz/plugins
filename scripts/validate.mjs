@@ -7,7 +7,6 @@ import { allHostTargets, renderHost, resolveHost, supportsHost } from "./lib/hos
 import { assert, assertSupportedListingText, classifyCodexComponents, discoverMarketplace, flatAgentId, inspectPlugin, inspectSkill, parseFrontmatter, ROOT } from "./lib/marketplace.mjs";
 import { assertCatalogMatchesSchemas } from "./lib/schema.mjs";
 
-const ANTIGRAVITY_TOOLS = new Set(["view_file", "list_dir", "find_by_name", "grep_search", "write_to_file", "replace_file_content", "multi_replace_file_content", "run_command", "search_web", "read_url_content", "invoke_subagent", "ask_question"]);
 const CLAUDE_TOOLS = new Set(["Read", "Grep", "Glob", "Write", "Edit", "Bash", "WebSearch", "WebFetch", "Agent", "AskUserQuestion"]);
 const OH_MY_PI_TOOLS = new Set([
   "ask",
@@ -90,14 +89,20 @@ function validateRenderedAgent(plugin, agent, target, artifacts) {
     const fm = parsed.frontmatter;
     assert(fm.name === flat && fm.mainAgent === false && fm.subagent === true && fm.model === "inherit" && fm.commandExecutionPolicy === "sandbox", `Antigravity agent ${agent.id} has invalid required frontmatter`);
     assert(Array.isArray(fm.tools), `Antigravity agent ${agent.id} must declare its allowed tools`);
-    for (const tool of fm.tools) assert(ANTIGRAVITY_TOOLS.has(tool), `Antigravity agent ${agent.id} has unknown tool ${tool}`);
-    if (agent.workspace === "read-only") for (const tool of ["write_to_file", "replace_file_content", "multi_replace_file_content"]) assert(!fm.tools.includes(tool), `Antigravity read-only agent ${agent.id} exposes ${tool}`);
-    if (!agent.shell) assert(!fm.tools.includes("run_command"), `Antigravity shell-denied agent ${agent.id} exposes shell`);
-    if (!agent.external) for (const tool of ["search_web", "read_url_content"]) assert(!fm.tools.includes(tool), `Antigravity external-denied agent ${agent.id} exposes ${tool}`);
-    if (!agent.delegates) assert(!fm.tools.includes("invoke_subagent"), `Antigravity leaf agent ${agent.id} exposes subagent invocation`);
-    if (agent.delegates) assert(fm.tools.includes("invoke_subagent"), `Antigravity delegating agent ${agent.id} must expose invoke_subagent`);
-    if (!agent.question) assert(!fm.tools.includes("ask_question"), `Antigravity agent ${agent.id} exposes user questions without question capability`);
-    if (agent.question) assert(fm.tools.includes("ask_question"), `Antigravity question-capable agent ${agent.id} must expose ask_question`);
+    const capabilities = {
+      read_file: true,
+      write_file: agent.workspace === "workspace-write",
+      edit_file: agent.workspace === "workspace-write",
+      run_command: agent.shell,
+      manage_task: agent.shell,
+      search_web: agent.external,
+      invoke_subagent: agent.delegates,
+      ask_question: agent.question
+    };
+    for (const tool of fm.tools) assert(Object.hasOwn(capabilities, tool), `Antigravity agent ${agent.id} has unknown tool ${tool}`);
+    for (const [tool, allowed] of Object.entries(capabilities)) {
+      assert(fm.tools.includes(tool) === allowed, `Antigravity agent ${agent.id} must ${allowed ? "allow" : "omit"} ${tool}`);
+    }
   } else if (target.id === "cursor") {
     const parsed = parseMarkdownArtifact(artifacts.get(`agents/${flat}.md`), `Cursor agent ${agent.id}`);
     const fm = parsed.frontmatter;
@@ -241,7 +246,10 @@ async function validatePlugin(plugin) {
     }
     if (target.id === "antigravity") {
       const manifest = JSON.parse(artifacts.get("plugin.json"));
-      assert(manifest.name === plugin.manifest.id && manifest.version === undefined, `Antigravity manifest for ${plugin.manifest.id} has invalid fields`);
+      assert(manifest.name === plugin.manifest.id && manifest.version === plugin.manifest.version, `Antigravity manifest for ${plugin.manifest.id} has invalid identity or version`);
+      const icon = plugin.manifest.hosts.antigravity.icon;
+      assert(manifest.logo === icon && (icon === undefined || artifacts.has(icon)),
+        `Antigravity logo for ${plugin.manifest.id} must reference the packaged icon`);
     }
     if (target.id === "devin") {
       const manifest = JSON.parse(artifacts.get(".devin-plugin/plugin.json"));

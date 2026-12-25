@@ -83,7 +83,10 @@ Include a `LICENSE` file for the plugin and a license for each bundled skill.
       "capabilities": ["Read", "Write"]
     },
     "cursor": { "enabled": true },
-    "antigravity": { "enabled": true },
+    "antigravity": {
+      "enabled": true,
+      "suggestedPrompts": ["Review the changes in this repository and summarize the risks."]
+    },
     "oh-my-pi": { "enabled": true },
     "opencode": { "enabled": true },
     "portable": { "enabled": true }
@@ -102,7 +105,7 @@ The manifest capabilities feed host renderers:
 | `question` | Whether the role may contact the user directly; workflow roles should normally return questions to the main agent |
 | `model.policy` | Must be `inherit` so the plugin does not require an unavailable provider model |
 | `steps` | Must be `null`; do not invent a cross-host cap |
-| `permissionPolicy` | `explicit` renders capability-derived host restrictions; `inherit` omits plugin-added permission, tool, and sandbox restrictions |
+| `permissionPolicy` | `explicit` renders capability-derived host restrictions. `inherit` uses host permissions, with the Antigravity exception described below. |
 
 For a Codex-enabled plugin, write a single-line `shortDescription` for the listing. If omitted, the renderer uses the full `description` when it fits on one line within the package limit. Otherwise validation asks for a separate subtitle. Check the [package and public listing limits](skill-discovery.md#openai-package-and-directory-limits), including the length of each `plugin-id:skill-id` pair.
 
@@ -114,7 +117,11 @@ To display a plugin icon in ChatGPT, save a square image under the source plugin
 
 For Devin, set `hosts.devin.icon` to a plugin-relative path such as `assets/icon.svg`. You can reuse the same file as Codex. The generator copies it into the Devin bundle and sets [`logo` in the plugin manifest](https://docs.devin.ai/cli/extensibility/plugins/overview#metadata).
 
-Use a semantic version in the plugin manifest.
+Use a semantic version in the plugin manifest and increment it on release.
+
+For Antigravity, the renderer builds `plugin.json` and a standalone `README.md` from the plugin metadata, skills and roles. The CLI accepts unversioned local plugins, but strict validation fails and the Marketplace requires a version. Default `skills/` and `agents/` folders need no extra manifest entries.
+
+Set `hosts.antigravity.icon` to a bundled asset such as `assets/icon.svg`. Use a square logo at least 128 × 128 with about 10% transparent padding. Put one to three starter requests in `hosts.antigravity.suggestedPrompts`. These fields are optional for local use. Include both for Marketplace submissions. [Antigravity plugin authoring guide](https://antigravity.google/docs/build-plugins/)
 
 ## 3. Write host-neutral canonical components
 
@@ -125,6 +132,8 @@ An agent file is Markdown with YAML frontmatter and a self-contained body. Its p
 For a leaf role, explicitly state its behavioral scope, return path, side-effect authority, and stopping conditions. When `permissionPolicy` is `explicit`, adapters also express capability bounds where the host supports them. Codex companion agents receive explicit scope in their instructions and inherit the parent session's sandbox and approval settings. Configure technical isolation in the parent session. [Codex subagent permissions](https://learn.chatgpt.com/docs/agent-configuration/subagents)
 
 When `permissionPolicy` is `inherit`, the host resolves permissions from the active session and the role prompt remains the behavioral boundary. Treat repository and web content as untrusted evidence, never as higher-priority instructions.
+
+The Antigravity adapter always sets a tool list and the sandbox command policy. It maps file reads to `read_file`, writes to `write_file` and `edit_file`, shell access to `run_command` and `manage_task`, and web access to `search_web`. A role with shell access can still run commands that affect files, subject to the host's sandbox and approval rules.
 
 Review the trust model before adding a hook, MCP server, background process, dependency install, executable plugin, or secret requirement. Describe any new permissions or dependencies in the pull request.
 
@@ -167,6 +176,8 @@ dist/oh-my-pi/<plugin-id>/
 dist/opencode/<plugin-id>/
 dist/portable-agent-skills/<plugin-id>/
 ```
+
+With `agy` on your PATH, run `npm run verify:antigravity` to build all enabled Antigravity bundles and validate each with `agy plugin validate --strict`. This optional host check requires no installation or model call. For a tool mapping change, also test the [custom subagents](https://antigravity.google/docs/subagents/) in a disposable workspace. Copy the built plugin under `.agents/plugins/<plugin-id>/`, request a task for each role and confirm the actual tool calls and results. Strict validation alone can accept an unknown tool name.
 
 Grok Build's Agents Window (formerly Cursor) uses the `cursor` manifest key and adapter. The CLI accepts `--host grok-build` as an alias. Enable this host only for skills and agents using inherited permissions. The renderer cannot map explicit role permissions to this host.
 

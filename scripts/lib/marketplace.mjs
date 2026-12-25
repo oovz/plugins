@@ -3,6 +3,7 @@ import { lstat, readFile, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
+import { ANTIGRAVITY_SHADOW_MANIFESTS } from "./host-paths.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -295,7 +296,7 @@ export function validatePluginManifest(manifest, directoryName) {
     assert(hostId === "codex" || host.capabilities === undefined, `hosts.${hostId}.capabilities is only valid for the codex host`);
     if (host.icon === undefined) continue;
     const label = `hosts.${hostId}.icon`;
-    assert(hostId === "codex" || hostId === "devin", `${label} is unsupported`);
+    assert(["codex", "devin", "antigravity"].includes(hostId), `${label} is unsupported`);
     assert(host.enabled, `${label} requires the host to be enabled`);
     assertRelative(host.icon, label);
     assert(host.icon.startsWith("assets/") && /\.(png|jpe?g|webp|svg)$/iu.test(host.icon),
@@ -330,6 +331,10 @@ export function validatePluginManifest(manifest, directoryName) {
     for (const host of hostFile.hosts) {
       assert(hostIds.has(host), `hostFiles.${hostFile.id} has unsupported host ${host}`);
       assert(manifest.hosts[host]?.enabled === true, `hostFiles.${hostFile.id} targets disabled host ${host}`);
+    }
+    if (hostFile.hosts.includes("antigravity")) {
+      assert(!ANTIGRAVITY_SHADOW_MANIFESTS.includes(hostFile.destination.toLowerCase()),
+        `hostFiles.${hostFile.id} would shadow the generated Antigravity plugin.json`);
     }
     if (hostFile.hosts.some((host) => host === "opencode")) assert(hostFile.destination.startsWith(".opencode/"), `hostFiles.${hostFile.id} must use an .opencode/ destination for OpenCode`);
     if (hostFile.hosts.includes("portable")) assert(hostFile.destination.startsWith(".agents/"), `hostFiles.${hostFile.id} must use an .agents/ destination for portable Agent Skills`);

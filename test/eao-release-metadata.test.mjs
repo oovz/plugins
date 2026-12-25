@@ -197,11 +197,16 @@ test("promotion verifies the published package against the newest stable tag", (
   };
   const published = { name: "@oovz/eao", version: "0.14.3", roleSourceVersion: "0.14.3", sourceCommit: plan.sourceCommit };
   assert.equal(assertEaoPromotion(plan, published), "@oovz/eao@0.14.3");
+  assert.equal(assertEaoPromotion(plan, [published]), "@oovz/eao@0.14.3");
+  for (const ambiguous of [[], [published, published]]) {
+    assert.throws(() => assertEaoPromotion(plan, ambiguous), /exactly one/u);
+  }
   for (const mismatch of [
     { name: "@oovz/sew" }, { version: "0.14.2" },
     { roleSourceVersion: "0.14.2" }, { sourceCommit: "b".repeat(40) },
   ]) {
     assert.throws(() => assertEaoPromotion(plan, { ...published, ...mismatch }), /identity/u);
+    assert.throws(() => assertEaoPromotion(plan, [{ ...published, ...mismatch }]), /identity/u);
   }
 });
 
