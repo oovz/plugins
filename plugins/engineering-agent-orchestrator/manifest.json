@@ -2,7 +2,7 @@
   "$schema": "../../schemas/plugin-manifest.schema.json",
   "schemaVersion": 2,
   "id": "engineering-agent-orchestrator",
-  "version": "0.17.0",
+  "version": "0.17.1",
   "displayName": "Engineering Agent Orchestrator",
   "description": "Coordinate software engineering with optional Researcher, Engineer, and Verifier subagents.",
   "shortDescription": "Coordinate coding subagents",
@@ -91,7 +91,12 @@
       ]
     },
     "antigravity": {
-      "enabled": true
+      "enabled": true,
+      "icon": "assets/icon.svg",
+      "suggestedPrompts": [
+        "Split my implementation plan into tasks that can run in parallel.",
+        "Have a verifier check my changes against the requirements."
+      ]
     },
     "oh-my-pi": {
       "enabled": true

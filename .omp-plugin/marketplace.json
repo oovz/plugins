@@ -14,7 +14,7 @@
       "name": "engineering-agent-orchestrator",
       "source": "./adapters/oh-my-pi/engineering-agent-orchestrator",
       "description": "Coordinate software engineering with optional Researcher, Engineer, and Verifier subagents.",
-      "version": "0.17.0",
+      "version": "0.17.1",
       "author": {
         "name": "Otto",
         "url": "https://github.com/oovz/plugins"
@@ -37,7 +37,7 @@
       "name": "tauri-v2-development",
       "source": "./adapters/oh-my-pi/tauri-v2-development",
       "description": "Guidance for building, securing, testing, upgrading, and shipping Tauri v2 desktop applications on Windows, macOS, and Linux.",
-      "version": "2.1.0",
+      "version": "2.1.1",
       "author": {
         "name": "Otto",
         "url": "https://github.com/oovz/plugins"
@@ -62,7 +62,7 @@
       "name": "browser-extension-debugger",
       "source": "./adapters/oh-my-pi/browser-extension-debugger",
       "description": "Debug live extensions in Chrome, Edge, Firefox, and macOS Safari, with browser-specific build selection, extension reloads, diagnostics, and WXT hot reload.",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "author": {
         "name": "Otto",
         "url": "https://github.com/oovz/plugins"

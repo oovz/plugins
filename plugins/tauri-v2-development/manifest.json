@@ -2,7 +2,7 @@
   "$schema": "../../schemas/plugin-manifest.schema.json",
   "schemaVersion": 2,
   "id": "tauri-v2-development",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "displayName": "Tauri v2 Desktop",
   "shortDescription": "Build and ship Tauri v2 apps",
   "description": "Guidance for building, securing, testing, upgrading, and shipping Tauri v2 desktop applications on Windows, macOS, and Linux.",
@@ -47,7 +47,12 @@
       ]
     },
     "antigravity": {
-      "enabled": true
+      "enabled": true,
+      "icon": "assets/icon.svg",
+      "suggestedPrompts": [
+        "Trace a failing IPC call in my Tauri v2 app.",
+        "Review my desktop app’s permissions before release."
+      ]
     },
     "oh-my-pi": {
       "enabled": true

@@ -15,6 +15,7 @@
     "test": "node scripts/test.mjs",
     "validate": "node scripts/validate.mjs",
     "verify": "npm run validate && npm run check:generated && npm test && npm run build -- --all",
+    "verify:antigravity": "node scripts/verify-antigravity.mjs",
     "test:eao": "node --test test/eao-config-install.test.mjs test/eao-release-audit.test.mjs",
     "pack:eao": "npm run bundle:eao && node scripts/pack-eao.mjs",
     "bundle:eao": "node scripts/generate.mjs build --plugin engineering-agent-orchestrator && node scripts/build-eao-package.mjs && node scripts/finalize-eao-package.mjs",
