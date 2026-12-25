@@ -15,6 +15,9 @@ concurrency:
   group: release-eao-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  RELEASE_NPM_VERSION: "11.21.3"
+
 jobs:
   validation:
     if: github.repository == 'oovz/plugins' && github.event_name == 'push'
@@ -38,6 +41,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
+
+      - name: Use the release npm CLI
+        run: npm install --global "npm@$RELEASE_NPM_VERSION"
 
       - name: Install locked dependencies
         run: npm ci
@@ -75,7 +81,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        node: [22, 24]
+        node: [22, 24, 26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     permissions:
@@ -131,8 +137,8 @@ jobs:
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
 
-      - name: Use a trusted-publishing-capable npm CLI
-        run: npm install --global npm@11.5.1
+      - name: Use the release npm CLI
+        run: npm install --global "npm@$RELEASE_NPM_VERSION"
 
       - name: Install locked release-tool dependencies
         run: npm ci
@@ -216,8 +222,8 @@ jobs:
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
 
-      - name: Install npm with OIDC dist-tag support
-        run: npm install --global npm@11.21.0
+      - name: Use the release npm CLI
+        run: npm install --global "npm@$RELEASE_NPM_VERSION"
 
       - name: Install locked release-tool dependencies
         run: npm ci
