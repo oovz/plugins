@@ -9,12 +9,25 @@ function npmExecutable() {
   return process.platform === "win32" ? "npm.cmd" : "npm";
 }
 
-function normalizeNpmPackOutput(stdout) {
+function normalizeNpmPackOutput(stdout, manifest) {
   let parsed;
   try { parsed = JSON.parse(String(stdout)); } catch (error) { throw new Error(`npm pack returned invalid JSON: ${error.message}`); }
-  const result = Array.isArray(parsed) ? parsed[0] : parsed;
-  if (!result || typeof result !== "object" || typeof result.filename !== "string" || !Array.isArray(result.files)) {
+  // npm 12 keys pack results by package name. Earlier CLIs return an array or a single record.
+  let result = parsed;
+  if (Array.isArray(parsed)) {
+    if (parsed.length !== 1) throw new Error("Expected exactly one npm pack result");
+    result = parsed[0];
+  } else if (parsed && typeof parsed.filename !== "string") {
+    if (Object.keys(parsed).length !== 1 || !Object.hasOwn(parsed, manifest.name)) {
+      throw new Error(`Expected exactly one npm pack result for ${manifest.name}`);
+    }
+    result = parsed[manifest.name];
+  }
+  if (!result || typeof result.filename !== "string" || !Array.isArray(result.files)) {
     throw new Error("npm pack returned an incomplete package description");
+  }
+  if (result.name !== manifest.name || result.version !== manifest.version) {
+    throw new Error("npm pack returned a different package name or version");
   }
   return result;
 }
@@ -154,10 +167,10 @@ export async function createDeterministicNpmTarball({ packageRoot, outputFile })
     });
     if (result.error) throw new Error(`npm pack could not be executed: ${result.error.message}`);
     if ((result.status ?? 1) !== 0) throw new Error(`npm pack failed (${result.status}): ${String(result.stderr ?? "").trim()}`);
-    const metadata = normalizeNpmPackOutput(result.stdout);
+    const manifest = JSON.parse(await readFile(path.join(packageRoot, "package.json"), "utf8"));
+    const metadata = normalizeNpmPackOutput(result.stdout, manifest);
     const produced = path.resolve(path.dirname(destination), metadata.filename);
     const archive = await readFile(produced);
-    const manifest = JSON.parse(await readFile(path.join(packageRoot, "package.json"), "utf8"));
     const executablePaths = new Set();
     const binValues = typeof manifest.bin === "string" ? [manifest.bin] : Object.values(manifest.bin ?? {});
     for (const value of binValues) executablePaths.add(normalizePackageRelative(value));
