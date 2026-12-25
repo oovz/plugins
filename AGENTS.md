@@ -102,7 +102,7 @@ Report exact checks and observed results. Distinguish pre-existing/environmental
 
 ## CI and release details
 
-[validate.yml](.github/workflows/validate.yml) calls [validate-reusable.yml](.github/workflows/validate-reusable.yml) on branch pushes and pull requests. The release workflows call the same matrix on their tag pushes. The matrix runs `npm ci` and `npm run verify` on Windows, macOS, and Linux with Node 22, 24, and 26. Local checks and unpushed commits do not establish hosted CI results.
+[validate.yml](.github/workflows/validate.yml) calls [validate-reusable.yml](.github/workflows/validate-reusable.yml) on pushes to `main` and on pull requests. Other branches run through the pull request event to avoid duplicate checks. Release tags trigger the same matrix through the release workflows. The matrix runs `npm ci` and `npm run verify` on Windows, macOS, and Linux with Node 22 and 26. Node 22 uses its bundled npm. Node 26 uses the [release npm version](.github/actions/setup-npm/action.yml). Local checks and unpushed commits do not establish hosted CI results.
 
 Before distributing changed content, bump each affected plugin version, update displayed versions, and regenerate its projections. Shared skills affect every plugin that bundles them. Keep the EAO plugin and `tools/eao/package.json` versions equal, including the lockfile; the root tooling version is independent.
 
@@ -139,7 +139,7 @@ node scripts/smoke-eao-release.mjs release-build/eao/artifacts
 
 `pack:eao` stages the CLI and creates one archive plus `SHA256SUMS.txt`. The smoke runner installs that archive in disposable directories and exercises every packaged host configuration.
 
-[release-eao.yml](.github/workflows/release-eao.yml) validates the repository, builds a candidate with the tagged source SHA, checks its identity, and smokes that same archive across all nine OS/Node combinations. The publish job verifies its downloaded checksum, publishes with npm provenance, and attaches the archive and checksum to the GitHub release.
+[release-eao.yml](.github/workflows/release-eao.yml) validates the repository, builds a candidate with the tagged source SHA, checks its identity, and smokes that same archive across all six OS/Node combinations. The publish job verifies its downloaded checksum, publishes with npm provenance, and attaches the archive and checksum to the GitHub release.
 
 EAO publication and manual promotion jobs share one queue. Only a missing registry package before the first EAO CLI release can start with an empty npm history. Within that queue, release planning reads published GitHub releases and npm versions. Only the newest stable version in each service is eligible for its latest marker; older and prerelease npm publications use `release-<version>` tags. Notes list commits from the highest lower published GitHub release to the tagged source, excluding prereleases as the baseline for stable releases. Tag identity and the package version at that commit must agree. Preserve published tags and package bytes when repairing notes or latest markers.
 
@@ -147,4 +147,4 @@ To repair npm's latest marker, manually dispatch `release-eao.yml` with `release
 
 Before the first EAO release, confirm that `@oovz/eao` exists and is ready for trusted publishing. Arrange any required initial publication with the package owner under separate release authorization. The registry lookup can handle missing history but cannot establish trust or create the package.
 
-For publication, use a clean source commit and an unpublished matching version. Verify npm trusted-publisher binding for package `@oovz/eao`, owner `oovz`, repository `plugins`, and workflow `release-eao.yml`. Configure an environment only when the workflow names one. The build, release, and promotion jobs use Node 24 and the workflow's `RELEASE_NPM_VERSION` pin. Keep OIDC support for both publishing and dist-tag updates, with `id-token: write` confined to the release and promotion jobs. Check account binding and hosted results directly before publication.
+For publication, use a clean source commit and an unpublished matching version. Verify npm trusted-publisher binding for package `@oovz/eao`, owner `oovz`, repository `plugins`, and workflow `release-eao.yml`. Configure an environment only when the workflow names one. Plugin releases and the EAO build, release, and promotion jobs use Node 26 with the same npm version as the Node 26 validation jobs. Keep OIDC support for both publishing and dist-tag updates, with `id-token: write` confined to the release and promotion jobs. Check account binding and hosted results directly before publication.
