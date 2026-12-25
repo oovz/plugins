@@ -2,7 +2,7 @@
   "$schema": "../../schemas/plugin-manifest.schema.json",
   "schemaVersion": 2,
   "id": "browser-extension-debugger",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "displayName": "Browser Extension Debugger",
   "shortDescription": "Debug live browser extensions",
   "description": "Debug live extensions in Chrome, Edge, Firefox, and macOS Safari, with browser-specific build selection, extension reloads, diagnostics, and WXT hot reload.",
@@ -55,7 +55,12 @@
       ]
     },
     "antigravity": {
-      "enabled": true
+      "enabled": true,
+      "icon": "assets/icon.svg",
+      "suggestedPrompts": [
+        "Find out why my extension popup is blank in Firefox.",
+        "Check whether Chrome loaded my latest WXT build."
+      ]
     },
     "oh-my-pi": {
       "enabled": true

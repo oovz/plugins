@@ -339,12 +339,13 @@ test("Devin bundles reject agents whose declared permissions or delegation the a
   await assert.rejects(lstat(path.join(root, "dist")), /ENOENT/);
 });
 
-test("Devin and Codex resolve their own packaged icons from the plugin root", async (t) => {
+test("Devin, Antigravity and Codex resolve their own packaged icons from the plugin root", async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), "oovz-host-icons-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const id = "review-tools";
   const hosts = {
     devin: { enabled: true, icon: "assets/review.svg" },
+    antigravity: { enabled: true, icon: "assets/agy.svg" },
     codex: { enabled: true, icon: "assets/listing.svg" }
   };
   await createFixtureMarketplace(root, [{ id, version: "1.0.0", options: { includeAgent: false, hosts } }]);
@@ -356,8 +357,8 @@ test("Devin and Codex resolve their own packaged icons from the plugin root", as
   await runGenerator(["build", "--all"], { root, stdout: silent });
   for (const [host, { icon }] of Object.entries(hosts)) {
     const bundle = path.join(root, "dist", host, id);
-    const manifest = await readJson(path.join(bundle, `.${host}-plugin/plugin.json`));
-    const logo = host === "devin" ? manifest.logo : manifest.interface.logo;
+    const manifest = await readJson(path.join(bundle, host === "antigravity" ? "plugin.json" : `.${host}-plugin/plugin.json`));
+    const logo = host === "codex" ? manifest.interface.logo : manifest.logo;
     assert.deepEqual(await readFile(path.join(bundle, logo)), await readFile(path.join(source, icon)));
     assert.deepEqual(await readdir(path.join(bundle, "assets")), [path.basename(icon)]);
   }
@@ -503,6 +504,19 @@ test("hostFiles are copied only into their declared host bundle", async (t) => {
   await runGenerator(["build", "--all"], { root, stdout: silent });
   assert.equal(await readFile(path.join(root, "dist", "antigravity", "asset-plugin", "policies", "policy.toml"), "utf8"), "enabled = true\n");
   await assert.rejects(readFile(path.join(root, "dist", "codex", "asset-plugin", "policies", "policy.toml")), /ENOENT/);
+});
+
+test("a bundled host file cannot supersede the generated Antigravity manifest", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "oovz-shadow-manifest-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await createFixtureMarketplace(root, [{
+    id: "shadow-plugin", version: "1.0.0",
+    options: { hostFile: {
+      path: "other.json", hosts: ["antigravity"], destination: ".antigravity-plugin/plugin.json",
+      content: JSON.stringify({ name: "other", version: "2.0.0" })
+    } }
+  }]);
+  await assert.rejects(runGenerator(["build", "--all"], { root, stdout: silent }), /shadow.*Antigravity/);
 });
 
 test("supplemental host files do not make an otherwise empty projection functional", async (t) => {
@@ -740,7 +754,7 @@ test("permission-inheriting agents add no host-level restrictions", async (t) =>
   const antigravityAgent = antigravity.find((item) => item.path.endsWith("inherit-plugin-worker.md")).content.toString("utf8");
   const { frontmatter: antigravityFrontmatter } = parseFrontmatter(antigravityAgent, "Antigravity inheriting role");
   assert.equal(antigravityFrontmatter.subagent, true);
-  assert.deepEqual(antigravityFrontmatter.tools, ["view_file", "list_dir", "find_by_name", "grep_search"]);
+  assert.deepEqual(antigravityFrontmatter.tools, ["read_file"]);
 
   const omp = renderHost(plugin, "oh-my-pi").artifacts
     .find((item) => item.path.endsWith("inherit-plugin-worker.md")).content.toString("utf8");

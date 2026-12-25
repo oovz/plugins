@@ -1,6 +1,6 @@
 # Engineering Agent Orchestrator
 
-Engineering Agent Orchestrator (EAO) 0.17.0 helps a primary agent coordinate software engineering work with three optional specialists. A Researcher investigates a question, an Engineer produces and checks a deliverable, and a Verifier independently assesses a design or change. The primary agent integrates their results and remains responsible for delivery.
+Engineering Agent Orchestrator (EAO) 0.17.1 helps a primary agent coordinate software engineering work with three optional specialists. A Researcher investigates a question, an Engineer produces and checks a deliverable, and a Verifier independently assesses a design or change. The primary agent integrates their results and remains responsible for delivery.
 
 Here is an example request.
 
@@ -26,7 +26,7 @@ If you used `senior-engineering-workflow`, switch the plugin or standalone skill
 | Codex | Three companion TOML roles. All use the parent session's active provider, including a custom provider. Each role may select a model available through it. |
 | OpenCode | Three Markdown subagents. |
 | Grok Build (formerly Cursor) | The desktop Agents Window and the legacy Cursor CLI share the `cursor` adapter. For `cursor-agent`, use project scope under `.cursor/agents/`. |
-| Antigravity CLI | Three custom subagents with a role-specific tool allowlist and sandbox command-execution policy. |
+| Antigravity CLI | Three subagents can read files and run sandboxed commands. The Engineer also has file editing tools and the Researcher has web search. |
 | Oh My Pi | Three task-agent definitions. |
 | Devin CLI and Devin Desktop | Three plugin-scoped subagents for Devin Local. The EAO CLI can also install standalone roles with `--host devin`. |
 

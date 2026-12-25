@@ -36,8 +36,11 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: 24
+          node-version: 26
           cache: npm
+
+      - name: Use the release npm CLI
+        uses: ./.github/actions/setup-npm
 
       - name: Install locked dependencies
         run: npm ci
@@ -75,7 +78,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        node: [22, 24]
+        node: [22, 26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     permissions:
@@ -92,6 +95,10 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
+
+      - name: Use the release npm CLI
+        if: matrix.node == 26
+        uses: ./.github/actions/setup-npm
 
       - name: Install locked smoke-runner dependencies
         run: npm ci
@@ -127,12 +134,12 @@ jobs:
       - name: Set up Node.js for npm trusted publishing
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: 24
+          node-version: 26
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
 
-      - name: Use a trusted-publishing-capable npm CLI
-        run: npm install --global npm@11.5.1
+      - name: Use the release npm CLI
+        uses: ./.github/actions/setup-npm
 
       - name: Install locked release-tool dependencies
         run: npm ci
@@ -212,12 +219,12 @@ jobs:
       - name: Set up Node.js for trusted publishing
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: 24
+          node-version: 26
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
 
-      - name: Install npm with OIDC dist-tag support
-        run: npm install --global npm@11.21.0
+      - name: Use the release npm CLI
+        uses: ./.github/actions/setup-npm
 
       - name: Install locked release-tool dependencies
         run: npm ci

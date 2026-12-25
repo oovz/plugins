@@ -64,13 +64,17 @@ export function planEaoRelease({ tag, releases, publishedVersions }) {
   };
 }
 
-export function assertEaoPromotion(plan, publishedPackage) {
+export function assertEaoPromotion(plan, viewResult) {
   const identity = cliIdentity(plan.tag);
   if (!identity || identity.version !== plan.version || prerelease(plan.version) !== null || plan.npmTag !== "latest") {
     throw new Error("Only the newest published stable EAO version may be promoted to npm latest.");
   }
+  // npm 12 wraps even an exact-version npm view query in an array.
+  const packages = Array.isArray(viewResult) ? viewResult : [viewResult];
+  if (packages.length !== 1) throw new Error("Expected exactly one published package from npm view.");
+  const [publishedPackage] = packages;
   if (!/^[a-f0-9]{40}$/u.test(plan.sourceCommit ?? "")
-    || publishedPackage.name !== identity.name
+    || publishedPackage?.name !== identity.name
     || publishedPackage.version !== plan.version
     || publishedPackage.roleSourceVersion !== plan.version
     || publishedPackage.sourceCommit !== plan.sourceCommit) {

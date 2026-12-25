@@ -1,0 +1,10 @@
+name: Set up release npm
+description: Use the same npm CLI for Node 26 validation and releases
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        version=12.2.3
+        npm install --global "npm@$version"
+        test "$(npm --version)" = "$version"

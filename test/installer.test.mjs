@@ -217,7 +217,7 @@ test("Antigravity and portable installs use native project/user roots", async (t
   await run(baseFor(antigravityPlugin, "install", "antigravity", "user"), ctx);
   assert.ok(
     await readFile(
-      path.join(ctx.home, ".gemini", "antigravity-cli", "plugins", antigravityPlugin, "plugin.json"),
+      path.join(ctx.home, ".gemini", "config", "plugins", antigravityPlugin, "plugin.json"),
     ),
   );
   await run(
@@ -230,13 +230,103 @@ test("Antigravity and portable installs use native project/user roots", async (t
   );
   await run(baseFor(antigravityPlugin, "uninstall", "antigravity", "user"), ctx);
   await assert.rejects(
-    lstat(path.join(ctx.home, ".gemini", "antigravity-cli", "plugins", antigravityPlugin)),
+    lstat(path.join(ctx.home, ".gemini", "config", "plugins", antigravityPlugin)),
     /ENOENT/,
   );
   const portableProject = path.join(ctx.root, "portable-project");
   await mkdir(portableProject);
   await run(baseFor("tauri-v2-development", "install", "portable-agent-skills", "project", ["--project", portableProject]), ctx);
   assert.ok(await readFile(path.join(portableProject, ".agents", "skills", "tauri-v2-desktop", "SKILL.md")));
+});
+
+async function legacyAntigravityInstall(t) {
+  const ctx = await fixture(t);
+  const legacy = path.join(ctx.home, ".gemini", "antigravity-cli", "plugins", PLUGIN);
+  const current = path.join(ctx.home, ".gemini", "config", "plugins", PLUGIN);
+  const manifest = path.join(legacy, "plugin.json");
+  const recordFile = path.join(ctx.home, ".state", "oovz-plugins", "user", "ownership.json");
+  const content = JSON.stringify({ name: PLUGIN, description: "Previous version" });
+  const key = process.platform === "win32" ? manifest.toLowerCase() : manifest;
+  const entry = {
+    plugin: PLUGIN, host: "antigravity", scope: "user", mode: null, version: "0.1.0",
+    sha256: createHash("sha256").update(content).digest("hex"),
+  };
+  await mkdir(legacy, { recursive: true });
+  await writeFile(manifest, content);
+  await mkdir(path.dirname(recordFile), { recursive: true });
+  await writeFile(recordFile, JSON.stringify({ schemaVersion: 1, files: { [key]: entry } }));
+  return { ...ctx, legacy, current, manifest, content, recordFile };
+}
+
+test("Antigravity user update migrates managed files and leaves other legacy files alone", async (t) => {
+  const ctx = await legacyAntigravityInstall(t);
+  const unrelated = path.join(ctx.legacy, "personal.md");
+  await writeFile(unrelated, "keep");
+  const update = base("update", "antigravity", "user");
+  const preview = await run([...update, "--dry-run"], ctx);
+  assert.match(preview.stdout, /would remove .*antigravity-cli[\\/]plugins[\\/].*plugin\.json/);
+  assert.match(preview.stdout, /would write .*config[\\/]plugins[\\/].*plugin\.json/);
+  assert.equal(await readFile(ctx.manifest, "utf8"), ctx.content);
+  await assert.rejects(lstat(ctx.current), /ENOENT/);
+
+  await run(update, ctx);
+  assert.equal((await readJson(path.join(ctx.current, "plugin.json"))).name, PLUGIN);
+  await assert.rejects(lstat(ctx.manifest), /ENOENT/);
+  assert.equal(await readFile(unrelated, "utf8"), "keep");
+  const record = await readJson(ctx.recordFile);
+  assert.ok(Object.keys(record.files).length > 0);
+  for (const file of Object.keys(record.files)) assert.equal(path.relative(ctx.current, file).startsWith(".."), false);
+  await run(base("uninstall", "antigravity", "user"), ctx);
+  await assert.rejects(lstat(ctx.current), /ENOENT/);
+  assert.equal(await readFile(unrelated, "utf8"), "keep");
+});
+
+test("Antigravity migration protects native installs and modified legacy files", async (t) => {
+  const ctx = await legacyAntigravityInstall(t);
+  const native = path.join(ctx.current, "plugin.json");
+  await mkdir(ctx.current, { recursive: true });
+  await writeFile(native, "native");
+  const original = await readFile(ctx.recordFile);
+  const update = base("update", "antigravity", "user");
+  await assert.rejects(run(update, ctx), /unowned/);
+  assert.equal(await readFile(ctx.manifest, "utf8"), ctx.content);
+  await writeFile(ctx.manifest, "edited");
+  await assert.rejects(run([...update, "--force"], ctx), /modified/);
+  assert.equal(await readFile(ctx.manifest, "utf8"), "edited");
+  assert.equal(await readFile(native, "utf8"), "native");
+  assert.deepEqual(await readFile(ctx.recordFile), original);
+});
+
+test("Antigravity rejects shadowing manifests before project install or user migration, even with --force", async (t) => {
+  const ctx = await legacyAntigravityInstall(t);
+  const original = await readFile(ctx.recordFile);
+  const projectRoot = path.join(ctx.project, ".agents", "plugins", PLUGIN);
+  for (const [root, folder, args] of [
+    [projectRoot, ".gemini-plugin", base("install", "antigravity", "project", ["--project", ctx.project])],
+    [ctx.current, ".antigravity-plugin", base("update", "antigravity", "user")],
+  ]) {
+    const nested = path.join(root, folder, "plugin.json");
+    const content = JSON.stringify({ name: PLUGIN, version: "1.0.0" });
+    await mkdir(path.dirname(nested), { recursive: true });
+    await writeFile(nested, content);
+    await assert.rejects(run([...args, "--force"], ctx), (error) => error.stderr.includes(nested));
+    assert.deepEqual(await readdir(root), [folder]);
+    assert.equal(await readFile(nested, "utf8"), content);
+  }
+  assert.equal(await readFile(ctx.manifest, "utf8"), ctx.content);
+  assert.deepEqual(await readFile(ctx.recordFile), original);
+  await run(base("uninstall", "antigravity", "user"), ctx);
+  await assert.rejects(lstat(ctx.legacy), /ENOENT/);
+  assert.deepEqual(await readdir(ctx.current), [".antigravity-plugin"]);
+});
+
+test("Antigravity uninstall can remove a legacy bundle without pruning the new unowned root", async (t) => {
+  const ctx = await legacyAntigravityInstall(t);
+  await mkdir(ctx.current, { recursive: true });
+  await run(base("uninstall", "antigravity", "user"), ctx);
+  await assert.rejects(lstat(ctx.legacy), /ENOENT/);
+  assert.deepEqual(await readdir(ctx.current), []);
+  assert.deepEqual((await readJson(ctx.recordFile)).files, {});
 });
 
 test("Antigravity migration filters only the obsolete generic ownership entries", () => {

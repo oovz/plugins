@@ -5,11 +5,9 @@ mainAgent: false
 subagent: true
 model: inherit
 tools:
-  - view_file
-  - list_dir
-  - find_by_name
-  - grep_search
+  - read_file
   - run_command
+  - manage_task
 commandExecutionPolicy: sandbox
 ---
 

@@ -53,7 +53,7 @@ EAO uses `PI_PROFILE` only when `OMP_PROFILE` is unset. An empty value or `defau
 
 Grok Build's [Agents Window](https://docs.grok.com/build/agents-window/subagents) and the legacy Cursor CLI share the `cursor` adapter. EAO accepts either `grok-build` or `cursor` and reports the canonical host ID `cursor` once. The CLI `cursor-agent` loads project-level agents only.
 
-Antigravity CLI user and project agent locations follow its [official custom-agent documentation](https://antigravity.google/docs/cli/commands/agents).
+Antigravity CLI user and project agent locations follow its [official custom-agent documentation](https://antigravity.google/docs/subagents/). Version 0.17.1 updates the built-in tool names for all three roles. If earlier direct role files conflict, save any local edits and model selections before using `install --host antigravity --force` in the same scope. Reapply model choices with `models configure`. For plugin-managed roles, update the plugin through your plugin manager.
 
 Native harness execution has not been verified for every listed host. Use `doctor` to check configuration files, then start a session in your harness to confirm the roles load.
 

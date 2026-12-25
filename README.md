@@ -146,8 +146,21 @@ Complete [local setup](#local-setup), then build and install your plugin.
 
 ```sh
 npm run build -- --plugin PLUGIN_ID --host antigravity
+agy plugin validate ./dist/antigravity/PLUGIN_ID --strict
 agy plugin install ./dist/antigravity/PLUGIN_ID
+agy plugin list --json
 ```
+
+Check the installed version and component names. Start a new session to use the bundled skills and subagents. Antigravity [discovers plugins](https://antigravity.google/docs/customization-discovery/) in `~/.gemini/config/plugins/` for all projects and `.agents/plugins/` for one workspace.
+
+**Upgrading a user installation made by this repository's installer?** Keep using that installer for this copy. Preview the migration from `~/.gemini/antigravity-cli/plugins/`, then apply it.
+
+```sh
+node scripts/install.mjs update --plugin PLUGIN_ID --host antigravity --scope user --dry-run
+node scripts/install.mjs update --plugin PLUGIN_ID --host antigravity --scope user
+```
+
+The update moves ownership to the new location and removes unchanged managed files from the old one. If you already installed the same plugin with `agy`, keep the native copy and use `uninstall` in place of `update` to retire the old managed copy. Review conflicts before proceeding. Avoid `--force` on a native installation.
 
 </details>
 
