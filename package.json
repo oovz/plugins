@@ -13,7 +13,7 @@
     "generate": "node scripts/generate.mjs generate",
     "install:plugin": "node scripts/install.mjs",
     "test": "node scripts/test.mjs",
-    "validate": "node scripts/validate.mjs",
+    "validate": "node scripts/validate.mjs && node scripts/check-browser-mcp.mjs",
     "verify": "npm run validate && npm run check:generated && npm test && npm run build -- --all",
     "verify:antigravity": "node scripts/verify-antigravity.mjs",
     "test:eao": "node --test test/eao-config-install.test.mjs test/eao-release-audit.test.mjs",

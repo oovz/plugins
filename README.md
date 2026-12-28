@@ -262,6 +262,10 @@ npm ci
 
 Run the installation or build command from this directory. Replace `/absolute/path/to/project` with the path to your project.
 
+### Maintaining browser tools
+
+Run `node scripts/check-browser-mcp.mjs --latest` to compare the pinned browser tools with npm. The weekly check reports differences. After checking compatibility, update the versions in [the pin list](scripts/check-browser-mcp.mjs), run `node scripts/check-browser-mcp.mjs --sync`, then regenerate Browser Extension Debugger. `npm run validate` checks the standalone instructions and the Codex configuration offline.
+
 ## Documentation
 
 [Skill discovery by host](docs/skill-discovery.md) · [Add a skill](docs/adding-a-skill.md) · [Add a plugin](docs/adding-a-plugin.md) · [EAO CLI guide](tools/eao/README.md)
