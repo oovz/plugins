@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
@@ -51,6 +51,36 @@ for (const script of [
     assert.equal(output.candidates.find((candidate) => candidate.browser === "firefox").compatible, false);
   });
 
+  test(`${script} accepts compatible Chrome and Chromium output for Edge and prefers an Edge build`, async (t) => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "extension-edge-selection-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const build = async (name, overrides = {}) => {
+      const directory = path.join(root, "dist", name);
+      await mkdir(directory, { recursive: true });
+      await writeFile(path.join(directory, "manifest.json"), JSON.stringify({ manifest_version: 3, name, ...overrides }));
+    };
+    const select = (...args) => {
+      const result = spawnSync(process.execPath, [path.join(ROOT, script), root, "--browser", "edge", ...args], { encoding: "utf8" });
+      assert.equal(result.status, 0, result.stderr);
+      return JSON.parse(result.stdout);
+    };
+
+    await build("chrome");
+    await build("chromium");
+    await build("chrome-mv2", { manifest_version: 2 });
+    await build("chromium-page", { background: { scripts: ["background.js"] } });
+    const fallback = select();
+    assert.equal(fallback.recommendation, "compatible-build");
+    assert.deepEqual(fallback.candidates.filter((item) => item.compatible).map((item) => item.name).sort(), ["chrome", "chromium"]);
+
+    await build("edge");
+    await utimes(path.join(root, "dist/edge/manifest.json"), 1, 1);
+    assert.equal(select().recommended.name, "edge");
+    const explicit = select("--output", "dist/chrome");
+    assert.equal(explicit.recommended.name, "chrome");
+    assert.equal(explicit.recommended.compatible, true);
+  });
+
   test(`${script} selects the named target in mixed browser output`, async (t) => {
     const { root, chrome, firefox } = await fixture();
     t.after(() => rm(root, { recursive: true, force: true }));
@@ -68,6 +98,7 @@ for (const script of [
       assert.equal(output.recommended.path, directory, `expected the ${target} build`);
       assert.equal(output.recommended.browser, target);
       assert.equal(output.recommended.compatible, true);
+      if (target === "chrome") assert.equal(output.candidates.find((item) => item.browser === "edge").compatible, false);
     }
   });
 
@@ -207,5 +238,62 @@ for (const script of [
     assert.equal(output.recommendation, "requested-output-not-found");
     assert.equal(output.recommended, null);
     assert.equal(output.requestedOutput, path.resolve(root, requested));
+  });
+}
+
+for (const script of [
+  "skills/debug-live-webextensions/scripts/inspect-extension.mjs",
+  "skills/wxt-extension-debug/scripts/inspect-extension.mjs",
+]) {
+  function inspect(input) {
+    const result = spawnSync(process.execPath, [path.join(ROOT, script), input], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  }
+
+  test(`${script} reports missing local entrypoints while preserving the manifest summary`, async (t) => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "extension-inspection-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    await mkdir(path.join(root, "pages"));
+    await writeFile(path.join(root, "pages", "options page.html"), "");
+    await writeFile(path.join(root, "available.js"), "");
+    const file = path.join(root, "manifest.json");
+    const permissions = ["https://example.org/*"];
+    await writeFile(file, JSON.stringify({
+      manifest_version: 3, name: "Incomplete", version: "1.0",
+      background: { service_worker: "sw.js" },
+      action: { default_popup: "pages/popup.html" },
+      side_panel: { default_path: "side.html" },
+      sidebar_action: { default_panel: "sidebar.html" },
+      options_ui: { page: "/pages/options%20page.html?mode=full#tab" },
+      content_scripts: [{ js: ["./available.js", "inject.js"], css: ["style.css"] }, { js: ["inject.js"] }],
+      optional_host_permissions: permissions,
+    }));
+
+    const result = inspect(file);
+    assert.deepEqual(result.optionalHostPermissions, permissions);
+    assert.equal(result.background.serviceWorker, "sw.js");
+    assert.deepEqual(result.missingFiles.sort(), ["inject.js", "pages/popup.html", "side.html", "sidebar.html", "style.css", "sw.js"]);
+    assert.deepEqual(result.uncheckedFiles, []);
+  });
+
+  test(`${script} skips URLs, parent paths and linked directories while checking MV2 entries`, async (t) => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "extension-boundary-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const build = path.join(root, "build");
+    const outside = path.join(root, "outside");
+    await mkdir(build);
+    await mkdir(outside);
+    await symlink(outside, path.join(build, "linked"), process.platform === "win32" ? "junction" : "dir");
+    const unchecked = ["../absent.js", "%2E%2E/outside/absent.js", "linked/absent.js", "https://example.org/remote.js"];
+    await writeFile(path.join(build, "manifest.json"), JSON.stringify({
+      manifest_version: 2, name: "Legacy", version: "1.0",
+      background: { scripts: ["missing.js", ...unchecked] },
+      browser_action: { default_popup: "popup.html" },
+    }));
+
+    const result = inspect(build);
+    assert.deepEqual(result.missingFiles.sort(), ["missing.js", "popup.html"]);
+    assert.deepEqual(result.uncheckedFiles.sort(), unchecked.sort());
   });
 }

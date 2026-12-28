@@ -103,7 +103,8 @@ function browserFor(relativePath) {
 }
 
 function isCompatible(manifest, browser) {
-  if (browser !== 'unknown' && browser !== args.browser) return false;
+  const chromiumFallback = args.browser === 'edge' && browser === 'chrome';
+  if (browser !== 'unknown' && browser !== args.browser && !chromiumFallback) return false;
   const { manifest_version: version, background } = manifest;
   const hasBackgroundPage = background?.page || background?.scripts?.length;
   if (args.browser === 'firefox') {

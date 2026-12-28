@@ -15,6 +15,19 @@ Use the plugin ID `browser-extension-debugger` with the [installation route for 
 
 See the [Chrome and Edge](../../skills/debug-live-webextensions/references/chromium.md), [Firefox](../../skills/debug-live-webextensions/references/firefox.md), and [Safari](../../skills/debug-live-webextensions/references/safari.md) setup guides for installation, debugging, and shutdown.
 
+### Using Codex without Firefox MCP
+
+To keep both skills and disable the bundled Firefox server, add this [server policy](https://developers.openai.com/plugins/build/plugins#configure-installed-server-policy) to your Codex `config.toml` and start a new session.
+
+```toml
+[plugins."browser-extension-debugger@otto-plugins".mcp_servers.browser-extension-firefox]
+enabled = false
+```
+
+Use the plugin ID shown by `codex plugin list --json` if you installed from a different marketplace. Run `codex mcp list --json` to confirm that `browser-extension-firefox` is disabled.
+
+For an installation without bundled servers, install the [standalone skills](../../README.md#standalone-skills).
+
 ### Upgrading
 
 The live debugging skill is now `debug-live-webextensions`. The plugin ID and `wxt-extension-debug` are unchanged. [Migrate an existing installation](../../docs/migrating-ids.md) and refresh the WXT skill so it can find the renamed workflow.

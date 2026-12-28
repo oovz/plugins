@@ -2,7 +2,7 @@
   "$schema": "../../schemas/plugin-manifest.schema.json",
   "schemaVersion": 2,
   "id": "browser-extension-debugger",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "displayName": "Browser Extension Debugger",
   "shortDescription": "Debug live browser extensions",
   "description": "Debug live extensions in Chrome, Edge, Firefox, and macOS Safari, with browser-specific build selection, extension reloads, diagnostics, and WXT hot reload.",

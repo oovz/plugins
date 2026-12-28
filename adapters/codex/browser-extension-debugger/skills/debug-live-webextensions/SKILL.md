@@ -6,7 +6,7 @@ description: Debug live browser extensions in Chrome, Edge, Firefox, or macOS Sa
 # Browser Extension Debugging
 
 1. Identify the requested browsers and the project's build commands. Use Chrome for an unspecified browser unless the project targets a different one. For several browsers, run the same reproduction separately against each browser's build. Use `wxt-extension-debug` for WXT's generated output and hot reload.
-2. Build for the selected browser and inspect the generated manifest. From this skill's directory, use the commands below with `chrome`, `edge`, `firefox`, or `safari`. Pass `--output <directory>` when the build command identifies a specific output. Confirm the candidate came from that command and has `compatible: true`. The helper checks directory labels, manifest version, and common background requirements. Confirm API support and installation in the target browser.
+2. Build for the selected browser and inspect the generated manifest. Run the helpers below from this skill's directory with `chrome`, `edge`, `firefox`, or `safari`. Pass `--output <directory>` for a known output. Confirm the candidate came from that build and has `compatible: true`. For Edge, prefer an Edge build and consider a compatible Chrome or Chromium build as a fallback. Resolve `missingFiles`, review `uncheckedFiles` manually, and confirm API support and installation in the target browser.
 
    ```sh
    node scripts/find-extension-build.mjs /absolute/path/to/project --browser firefox

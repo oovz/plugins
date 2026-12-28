@@ -105,6 +105,43 @@ const output = {
   permissions: manifest.permissions || [],
   hostPermissions: manifest.host_permissions || [],
   optionalPermissions: manifest.optional_permissions || [],
+  optionalHostPermissions: manifest.optional_host_permissions || [],
+  missingFiles: [],
+  uncheckedFiles: [],
 };
+
+function checkEntry(reference) {
+  try {
+    const resource = decodeURIComponent(reference.split(/[?#]/, 1)[0]);
+    if (resource.startsWith('//') || /[:\\\0]/.test(resource)) return 'unchecked';
+    const relative = path.posix.normalize(resource.replace(/^\//, ''));
+    if (relative === '..' || relative.startsWith('../')) return 'unchecked';
+
+    // Inspect each component without following links out of the unpacked build.
+    let file = output.directory;
+    let stat;
+    for (const part of relative.split('/')) {
+      file = path.join(file, part);
+      stat = fs.lstatSync(file);
+      if (stat.isSymbolicLink()) return 'unchecked';
+    }
+    return stat.isFile() ? 'present' : 'missing';
+  } catch (error) {
+    return error.code === 'ENOENT' || error.code === 'ENOTDIR' ? 'missing' : 'unchecked';
+  }
+}
+
+const entries = [
+  output.background?.serviceWorker, output.background?.page, output.background?.scripts,
+  output.action.defaultPopup, output.sidePanel.defaultPath, output.sidebar.defaultPanel,
+  output.options.page, manifest.devtools_page,
+  ...output.contentScripts.flatMap(({ js, css }) => [js, css]),
+].flat();
+for (const reference of new Set(entries)) {
+  if (typeof reference !== 'string' || !reference) continue;
+  const status = checkEntry(reference);
+  if (status === 'missing') output.missingFiles.push(reference);
+  if (status === 'unchecked') output.uncheckedFiles.push(reference);
+}
 
 console.log(JSON.stringify(output, null, 2));

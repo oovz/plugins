@@ -62,7 +62,7 @@
       "name": "browser-extension-debugger",
       "source": "./adapters/oh-my-pi/browser-extension-debugger",
       "description": "Debug live extensions in Chrome, Edge, Firefox, and macOS Safari, with browser-specific build selection, extension reloads, diagnostics, and WXT hot reload.",
-      "version": "0.4.1",
+      "version": "0.5.0",
       "author": {
         "name": "Otto",
         "url": "https://github.com/oovz/plugins"

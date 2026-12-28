@@ -5,7 +5,7 @@ Debug live extensions in Chrome, Edge, Firefox, and macOS Safari, with browser-s
 ## Skills
 
 - `/debug-live-webextensions` — Debug live browser extensions in Chrome, Edge, Firefox, or macOS Safari. Use for selecting unpacked builds, loading and reloading extensions, reproducing toolbar or panel interactions, and inspecting content scripts and background contexts across browsers.
-- `/wxt-extension-debug` — Debug WXT extensions in Chrome, Edge, Firefox, or macOS Safari. Use for browser-specific generated manifests, WXT watchers and hot reload, and stale content-script or background contexts.
+- `/wxt-extension-debug` — Diagnose WXT build output, generated manifests, entrypoints, development browser startup, watchers and hot reload (HMR). Use when WXT generates unexpected files or changes fail to reach the running extension.
 
 ## Try asking
 
