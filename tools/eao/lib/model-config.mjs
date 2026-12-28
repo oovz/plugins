@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { parseDocument, stringify as stringifyYaml } from "yaml";
+import { isAlias, parseDocument } from "yaml";
 import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
 import { CliError } from "./errors.mjs";
 import { ROLE_IDS } from "./host-config.mjs";
@@ -102,113 +102,142 @@ function parseFrontmatter(host, content) {
   if (!body.trim()) throw new CliError(`${host} agent prompt body is empty.`);
   const document = parseDocument(source.slice(4, close), { prettyErrors: false, maxAliasCount: 100, lineWidth: 0 });
   if (document.errors.length) throw new CliError(`The installed ${host} agent file has invalid YAML frontmatter: ${document.errors[0].message}`);
-  const value = document.toJS();
+  let value;
+  try { value = document.toJS(); }
+  catch (error) { throw new CliError(`The installed ${host} agent file has invalid YAML frontmatter: ${error.message}`); }
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new CliError(`The installed ${host} agent YAML frontmatter must be a mapping.`);
-  return { value, body };
+  return { value, body, document };
 }
 
-export function readRoleConfiguration(host, content, expectedRole) {
+function parseRole(host, source) {
+  if (host !== "codex") return parseFrontmatter(host, source);
+  try { return { value: parseToml(String(source)) }; }
+  catch (error) { throw new CliError(`Invalid Codex agent TOML: ${error.message}`); }
+}
+
+function roleSettings(host, value, expectedRole) {
   const agentName = expectedAgentName(expectedRole);
-  if (host === "codex") {
-    let parsed;
-    try { parsed = parseToml(String(content)); }
-    catch (error) { throw new CliError(`Invalid Codex agent TOML: ${error.message}`); }
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      throw new CliError("Codex agent TOML must be a table.");
-    }
-    if (requireText(host, "name", parsed.name) !== agentName) {
-      throw new CliError(`Codex agent name must identify the expected role ${agentName}.`);
-    }
-    const description = requireText(host, "description", parsed.description);
-    requireText(host, "developer_instructions", parsed.developer_instructions);
-    if (parsed.model !== undefined && typeof parsed.model !== "string") throw new CliError("codex agent model must be a string.");
-    if (parsed.model_reasoning_effort !== undefined && typeof parsed.model_reasoning_effort !== "string") throw new CliError("codex agent model_reasoning_effort must be a string.");
-    const stored = validateStoredOverrides(host, parsed.model, parsed.model_reasoning_effort);
-    return { name: parsed.name, description, model: stored.model, reasoning: stored.reasoning,
-      ...(Object.hasOwn(parsed, "model_provider") ? { hasProviderOverride: true } : {}) };
-  }
-  const { value } = parseFrontmatter(host, content);
-  const description = requireText(host, "description", value.description);
   const name = host === "opencode" && value.name === undefined ? agentName : value.name;
   if (requireText(host, "name", name) !== agentName) {
     throw new CliError(`${host} agent name must identify the expected role ${agentName}.`);
+  }
+  const field = REASONING_FIELD[host];
+  const stored = validateStoredOverrides(host, value.model, field ? value[field] : undefined);
+  return { name, model: stored.model, reasoning: stored.reasoning };
+}
+
+// Older packages may have different role metadata. Only the identity and
+// selections need to be valid to carry them into a new role definition.
+export function readInstalledSettings(host, source, role) {
+  return roleSettings(host, parseRole(host, source).value, role);
+}
+
+export function readRoleConfiguration(host, content, expectedRole) {
+  const { value } = parseRole(host, content);
+  const settings = roleSettings(host, value, expectedRole);
+  const description = requireText(host, "description", value.description);
+  if (host === "codex") {
+    requireText(host, "developer_instructions", value.developer_instructions);
+    if (Object.hasOwn(value, "model_provider")) settings.hasProviderOverride = true;
   }
   if (host === "antigravity" && (value.mainAgent !== false || value.subagent !== true || value.commandExecutionPolicy !== "sandbox" || !Array.isArray(value.tools) || value.tools.some((tool) => typeof tool !== "string"))) {
     throw new CliError("Antigravity custom subagents must declare subagent metadata, sandbox policy, and a string tools list.");
   }
   if (host === "opencode" && value.mode !== "subagent") throw new CliError("OpenCode agents must declare mode: subagent.");
-  if (value.model !== undefined && typeof value.model !== "string") throw new CliError(`${host} agent model must be a string.`);
-  const reasoningField = REASONING_FIELD[host];
-  if (reasoningField && value[reasoningField] !== undefined && typeof value[reasoningField] !== "string") {
-    throw new CliError(`${host} agent ${reasoningField} must be a string.`);
-  }
-  const stored = validateStoredOverrides(host, value.model, reasoningField ? value[reasoningField] : undefined);
-  return { name, description, model: stored.model, reasoning: stored.reasoning };
+  return { ...settings, description };
 }
 
-function formatRole(host, content, override) {
-  const selected = normalizeOverrideFields(host, override);
-  if (host === "codex") {
-    let parsed;
-    try { parsed = parseToml(String(content)); }
-    catch (error) { throw new CliError(`The installed Codex agent file has invalid TOML: ${error.message}`); }
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new CliError("The installed Codex agent TOML must be a table.");
-    if (override.reset) {
-      delete parsed.model;
-      delete parsed.model_reasoning_effort;
+// Only touch single-line settings. Parsing the result also protects nested keys,
+// aliases and key-like text inside multiline strings from incidental edits.
+function updateToml(source, changes, newline) {
+  const expected = parseToml(source);
+  for (const [key, value] of Object.entries(changes)) {
+    if (expected[key] === value) continue;
+    const line = value === undefined ? "" : stringifyToml({ [key]: value }).trimEnd();
+    if (expected[key] === undefined) {
+      source = line + newline + source;
     } else {
-      if (selected.model === "inherit") delete parsed.model;
-      else if (selected.model !== undefined) parsed.model = selected.model;
-      if (selected.reasoning !== undefined) parsed.model_reasoning_effort = selected.reasoning;
+      const field = new RegExp(String.raw`^[ \t]*(?:${key}|"${key}"|'${key}')[ \t]*=[ \t]*(?:"(?:[^"\\\r\n]|\\.)*"|'[^'\r\n]*')([ \t]*(?:#.*)?)(\r?\n|$)`, "mu");
+      source = source.replace(field, (_, comment, end) => {
+        if (line) return line + comment + end;
+        return comment.trim() ? comment.trimStart() + end : "";
+      });
     }
-    try { return `${stringifyToml(parsed).trimEnd()}\n`; }
-    catch (error) { throw new CliError(`The resulting Codex agent TOML is invalid: ${error.message}`); }
+    if (value === undefined) delete expected[key];
+    else expected[key] = value;
   }
+  if (!isDeepStrictEqual(parseToml(source), expected)) throw new CliError("Cannot safely update this TOML layout. Edit the model settings directly.", 1);
+  return source;
+}
 
-  const { value, body } = parseFrontmatter(host, content);
-  let { model, reasoning } = selected;
-  if (host === "opencode" && !override.reset && (model !== undefined || reasoning !== undefined)) {
-    const requested = openCodeSelection(selected);
-    const stored = openCodeSelection({ model: value.model, reasoning: value.variant });
-    model = requested.model ?? stored.model;
-    reasoning = requested.reasoning ?? stored.reasoning;
+function updateFrontmatter(host, source, changes, newline) {
+  const { value, document, body } = parseFrontmatter(host, source);
+  for (const [key, next] of Object.entries(changes)) {
+    if (value[key] === next) continue;
+    const node = document.get(key, true);
+    if (isAlias(node) || node?.anchor) {
+      throw new CliError(`Cannot safely update a YAML anchor or alias for ${key}. Edit this setting directly.`, 1);
+    }
+    if (next !== undefined) {
+      document.set(key, next);
+      value[key] = next;
+    } else {
+      const keyNode = document.contents.items.find((item) => item.key?.value === key)?.key;
+      const notes = [keyNode?.commentBefore, keyNode?.comment, node?.commentBefore, node?.comment].filter(Boolean);
+      if (notes.length) document.comment = [document.comment, ...notes].filter(Boolean).join("\n");
+      document.delete(key);
+      delete value[key];
+    }
   }
-  if (override.reset) {
-    delete value.model;
-    if (host === "antigravity") value.model = "inherit";
+  const updated = `---\n${document.toString({ lineWidth: 0 })}---\n${body}`.replaceAll("\n", newline);
+  if (!isDeepStrictEqual(parseFrontmatter(host, updated).value, value)) {
+    throw new CliError("Cannot safely update this YAML layout. Edit the model settings directly.", 1);
   }
-  else if ((host === "oh-my-pi" || host === "devin") && model === "inherit") delete value.model;
-  else if (model !== undefined) value.model = model;
-  const reasoningField = REASONING_FIELD[host];
-  if (reasoningField) {
-    if (override.reset) delete value[reasoningField];
-    else if (reasoning !== undefined) value[reasoningField] = reasoning;
-  }
-  const frontmatter = stringifyYaml(value, { lineWidth: 0 }).trimEnd();
-  return `---\n${frontmatter}\n---\n${body}`;
+  return updated;
 }
 
 export function applyRoleOverride(host, content, override) {
   const source = String(content);
-  const updated = formatRole(host, source, override);
-  return source.includes("\r\n") ? updated.replaceAll("\n", "\r\n") : updated;
+  const { value: current } = parseRole(host, source);
+  const field = REASONING_FIELD[host];
+  const changes = {};
+  if (override.reset) {
+    changes.model = host === "antigravity" ? "inherit" : undefined;
+    if (field) changes[field] = undefined;
+  } else {
+    const selected = host === "opencode" ? openCodeSelection(override) : override;
+    if (selected.model !== undefined) {
+      const omit = selected.model === "inherit" && ["codex", "oh-my-pi", "devin"].includes(host);
+      changes.model = omit ? undefined : selected.model;
+    }
+    if (field && selected.reasoning !== undefined) changes[field] = selected.reasoning;
+    else if (host === "opencode" && current.model?.includes("#")) {
+      changes.variant = openCodeSelection(current).reasoning;
+    }
+  }
+  return updateSettings(host, source, current, changes);
+}
+
+function updateSettings(host, source, current, changes) {
+  if (Object.entries(changes).every(([key, value]) => current[key] === value)) return source;
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  return host === "codex" ? updateToml(source, changes, newline) : updateFrontmatter(host, source, changes, newline);
 }
 
 function roleWithoutOverrides(host, content) {
-  const { value, body } = host === "codex"
-    ? { value: parseToml(String(content)) }
-    : parseFrontmatter(host, content);
+  const { value, body } = parseRole(host, content);
   delete value.model;
   if (REASONING_FIELD[host]) delete value[REASONING_FIELD[host]];
   return { value, body };
 }
 
-export function hasOnlyRoleOverrides(host, currentContent, canonicalContent, expectedRole) {
-  try {
-    readRoleConfiguration(host, currentContent, expectedRole);
-    return isDeepStrictEqual(roleWithoutOverrides(host, currentContent), roleWithoutOverrides(host, canonicalContent));
-  } catch (error) {
-    if (error instanceof CliError) return false;
-    throw error;
-  }
+export function refreshRole(host, current, template, previous) {
+  // Keep the original bytes if only formatting and supported settings differ.
+  if (isDeepStrictEqual(roleWithoutOverrides(host, current), roleWithoutOverrides(host, template))) return current;
+  const source = String(template);
+  const { value: defaults } = parseRole(host, source);
+  const changes = { model: previous.model };
+  const field = REASONING_FIELD[host];
+  if (field) changes[field] = previous.reasoning;
+  return Buffer.from(updateSettings(host, source, defaults, changes));
 }

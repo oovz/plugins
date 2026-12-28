@@ -5,7 +5,7 @@ import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { CliError } from "./errors.mjs";
 import { HOST_CONFIG, ROLE_IDS, normalizeHome, normalizeHost, packagedRolePath, roleAgentRoot, roleFileName } from "./host-config.mjs";
-import { applyRoleOverride, hasOnlyRoleOverrides, readRoleConfiguration, validateOverride } from "./model-config.mjs";
+import { applyRoleOverride, readInstalledSettings, readRoleConfiguration, refreshRole, validateOverride } from "./model-config.mjs";
 
 const PACKAGE_NAME = "@oovz/eao";
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -43,6 +43,7 @@ Hosts:
   ${HOSTS.join(", ")}, grok-build (Agents Window, same files as cursor)
 
 Install options:
+  Repeat installs refresh role instructions and permissions, keeping only model and reasoning settings.
   --researcher-model <id> [--researcher-reasoning <value>]
   --engineer-model <id>   [--engineer-reasoning <value>]
   --verifier-model <id>   [--verifier-reasoning <value>]
@@ -124,7 +125,7 @@ function parseArgs(argv) {
       if (!ROLE_IDS.includes(options.role)) throw new CliError(`--role must be one of: ${ROLE_IDS.join(", ")}`);
       if (options.reset && (options.model !== undefined || options.reasoning !== undefined)) throw new CliError("--reset cannot be combined with --model or --reasoning.");
       if (!options.reset && options.model === undefined && options.reasoning === undefined) throw new CliError("Supply --model or --reset.");
-      if (!options.reset) validateOverride(options.host, options);
+      if (!options.reset) Object.assign(options, validateOverride(options.host, options));
     }
   } else {
     options.host = options.host === undefined || options.host === "all" ? HOSTS : [...new Set(options.host.split(",").map((item) => normalizeHost(item.trim())))];
@@ -201,22 +202,23 @@ async function install(options) {
     const state = await fileType(destination);
     const current = state === "file" ? await readFile(destination) : null;
     let content = file.content;
-    if (current && !current.equals(file.content) && !options.force) {
-      if (!hasOnlyRoleOverrides(options.host, current, file.content, file.role)) {
-        throw new CliError(`Role file already exists with different content: ${destination}. Review your edits and save any overrides before using --force. It resets all three roles in this scope to packaged defaults.`, 1);
+    let previous;
+    if (current && !current.equals(file.content)) {
+      try {
+        previous = readInstalledSettings(options.host, current, file.role);
+      } catch (error) {
+        if (!(error instanceof CliError)) throw error;
+        if (!options.force) throw new CliError(`Cannot upgrade ${destination}: ${error.message} Repair the file or use --force to reset all three roles.`, 1);
       }
-      content = current;
+      if (!options.force) content = refreshRole(options.host, current, file.content, previous);
     }
     const override = options.overrides?.[file.role];
-    if (override) {
-      // Untouched roles keep their original bytes. Check for lossy serialization before updating one.
-      if (current && applyRoleOverride(options.host, current, {}) !== current.toString("utf8")) {
-        throw new CliError(`Updating ${destination} would rewrite local comments or formatting. Review and edit this role directly.`, 1);
-      }
-      content = Buffer.from(applyRoleOverride(options.host, content, override), "utf8");
-    }
+    if (override) content = Buffer.from(applyRoleOverride(options.host, content, override));
     const config = readRoleConfiguration(options.host, content, file.role);
-    planned.push({ ...file, content, destination, current, config });
+    const reset = options.force && previous && (previous.model !== config.model || previous.reasoning !== config.reasoning);
+    planned.push({ ...file, content, destination, current, config,
+      ...(reset ? { previous: { model: previous.model ?? null, reasoning: previous.reasoning ?? null } } : {}),
+    });
   }
   const actions = planned.map((file) => ({
     role: file.role,
@@ -224,6 +226,7 @@ async function install(options) {
     action: file.current?.equals(file.content) ? "unchanged" : file.current ? "replace" : "create",
     model: file.config.model ?? null,
     reasoning: file.config.reasoning ?? null,
+    ...(file.previous ? { previous: file.previous } : {}),
   }));
   if (!options["dry-run"]) {
     try { await mkdir(root, { recursive: true }); }
@@ -246,10 +249,8 @@ async function configureModel(options) {
   try { source = await readFile(file, "utf8"); }
   catch (error) { throw new CliError(`Cannot read role configuration ${file}: ${error.message}`); }
   const current = readRoleConfiguration(options.host, source, options.role);
-  const next = options.reset
-    ? applyRoleOverride(options.host, source, { reset: true })
-    : applyRoleOverride(options.host, source, options);
-  readRoleConfiguration(options.host, next, options.role);
+  const next = applyRoleOverride(options.host, source, options);
+  const config = readRoleConfiguration(options.host, next, options.role);
   if (!options["dry-run"] && next !== source) {
     try { await writeFile(file, next, "utf8"); }
     catch (error) { throw new CliError(`Cannot write role configuration ${file}: ${error.message}`); }
@@ -262,7 +263,7 @@ async function configureModel(options) {
     role: options.role,
     path: file,
     previous: { model: current.model ?? null, reasoning: current.reasoning ?? null },
-    current: readRoleConfiguration(options.host, next, options.role),
+    current: config,
   };
 }
 
@@ -327,7 +328,10 @@ function printResult(result, jsonOutput) {
   for (const warning of result.warnings ?? []) process.stderr.write(`Warning: ${warning}\n`);
   if (result.command === "install") {
     process.stdout.write(`${result.status}: ${result.host}/${result.scope} at ${result.root}\n`);
-    for (const file of result.actions) process.stdout.write(`- ${file.action} ${file.path}${modelDetails(file)}\n`);
+    for (const file of result.actions) {
+      const reset = file.previous ? ` (reset from model ${file.previous.model ?? "default"}, reasoning ${file.previous.reasoning ?? "default"})` : "";
+      process.stdout.write(`- ${file.action} ${file.path}${modelDetails(file)}${reset}\n`);
+    }
   } else if (result.command === "models configure") {
     process.stdout.write(`${result.status}: ${result.host}/${result.scope}/${result.role} at ${result.path}${modelDetails(result.current)}\n`);
   } else {

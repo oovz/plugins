@@ -228,7 +228,7 @@ Use Node.js 22 or later. For Codex, run the following command.
 npx -y @oovz/eao codex
 ```
 
-Codex uses the current session's provider for all three roles, including custom providers. See the [EAO CLI guide](tools/eao/README.md) for other hosts, model and reasoning settings, diagnostics, and upgrades.
+Rerun the install command to refresh the roles. Only model and reasoning settings carry over. Back up custom instructions and other edits first. Codex uses the current session's provider for all three roles, including custom providers. See the [EAO CLI guide](tools/eao/README.md) for other hosts, model and reasoning settings, diagnostics, and upgrades.
 
 </details>
 

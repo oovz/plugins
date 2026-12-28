@@ -180,14 +180,15 @@ test("repeat install is idempotent and force replaces only the three selected ro
     assert.equal(repeatConfigured, 0, "repeat install should keep supported model overrides");
     assert.match(await readFile(engineer, "utf8"), /^model: composer-2\.5$/mu);
 
-    await writeFile(engineer, `${await readFile(engineer, "utf8")}\nlocal customization\n`);
-    const refused = await main(["install", "--host", "cursor", "--scope", "project", "--project", project]);
-    assert.equal(refused, 1);
-    assert.match(await readFile(engineer, "utf8"), /local customization/u);
+    const configured = await readFile(engineer, "utf8");
+    await writeFile(engineer, `${configured}\nprevious instructions\n`);
+    const upgraded = await main(["install", "--host", "cursor", "--scope", "project", "--project", project]);
+    assert.equal(upgraded, 0);
+    assert.equal(await readFile(engineer, "utf8"), configured);
 
     const replaced = await main(["install", "--host", "cursor", "--scope", "project", "--project", project, "--force"]);
     assert.equal(replaced, 0);
-    assert.doesNotMatch(await readFile(engineer, "utf8"), /local customization/u);
+    assert.equal(parseRole("cursor", await readFile(engineer, "utf8")).model, undefined);
     assert.equal(await readFile(settingsPath, "utf8"), "{\"unrelated\":true}\n");
   } finally {
     await rm(project, { recursive: true, force: true });
@@ -336,17 +337,99 @@ test("a selected role keeps Windows line endings when its model changes or stays
   }
 });
 
-test("a lossy update to a selected role stops the install before any model changes", async (t) => {
+test("a mismatched role identity stops the install before any model changes", async (t) => {
   const { project, env, engineer } = await diagnosticFixture(t, "codex");
   const researcher = rolePath(path.dirname(engineer), "codex", "researcher");
   const before = await readFile(researcher);
-  const edited = "# Keep this routing note\n" + await readFile(engineer, "utf8");
+  const edited = (await readFile(engineer, "utf8")).replace("engineering-agent-orchestrator-engineer", "other-agent");
   await writeFile(engineer, edited);
   const result = runCli(["codex", "--scope", "project", "--project", project, "--researcher-model", "custom", "--engineer-model", "other", "--json"], { env });
   assert.equal(result.status, 1, result.stdout);
   assert.ok(JSON.parse(result.stdout).error.includes(engineer));
   assert.deepEqual(await readFile(researcher), before);
   assert.equal(await readFile(engineer, "utf8"), edited);
+});
+
+for (const [host, field] of [["codex", "model_reasoning_effort"], ["claude-code", "effort"], ["oh-my-pi", "thinking-level"], ["opencode", "variant"]]) {
+  test(`upgrade replaces stale ${host} instructions and metadata, carrying only model and reasoning`, async (t) => {
+    const { project, env, engineer } = await diagnosticFixture(t, host);
+    const base = await readFile(engineer, "utf8");
+    const model = host === "opencode" ? "vendor/base" : "custom";
+    const old = host === "codex"
+      ? `name = "engineering-agent-orchestrator-engineer"\ndescription = "Old"\ndeveloper_instructions = "Old"\nmodel = "${model}"\n${field} = "high"\nlegacy = true\n`
+      : `---\nname: engineering-agent-orchestrator-engineer\ndescription: Old\nmode: subagent\nlegacy: true\nmodel: ${model}\n${field}: high\n---\nOld\n`;
+    await writeFile(engineer, old);
+    const args = [host, "--scope", "project", "--project", project, "--json"];
+    const action = (...flags) => {
+      const result = runCli([...args, ...flags], { env });
+      assert.equal(result.status, 0, result.stderr || result.stdout);
+      return JSON.parse(result.stdout).actions.find((item) => item.role === "engineer");
+    };
+    assert.equal(action("--dry-run").action, "replace");
+    assert.equal(await readFile(engineer, "utf8"), old);
+    assert.equal(action().action, "replace");
+    const upgraded = await readFile(engineer, "utf8");
+    const expected = parseRole(host, base);
+    expected.model = model;
+    expected[field] = "high";
+    assert.deepEqual(parseRole(host, upgraded), expected);
+    if (host !== "codex") assert.equal(upgraded.split("\n---\n")[1], base.split("\n---\n")[1]);
+    assert.equal(action().action, "unchanged");
+    assert.deepEqual(action("--force", "--dry-run").previous, { model, reasoning: "high" });
+    assert.equal(await readFile(engineer, "utf8"), upgraded);
+    await writeFile(engineer, old);
+    const selected = action("--engineer-model", "vendor/new");
+    assert.equal(selected.model, "vendor/new");
+    assert.equal(selected.reasoning, "high");
+  });
+}
+
+for (const host of ["claude-code", "codex"]) {
+  test(`model edits and resets preserve ${host} comments, including on a repeated selection`, async (t) => {
+    const { env, engineer, configure } = await diagnosticFixture(t, host);
+    const source = await readFile(engineer, "utf8");
+    const annotated = host === "codex"
+      ? `# routing\nmodel = 'custom' # local model\n${source}`
+      : source.replace("model: inherit", "# routing\nmodel: custom # local model");
+    await writeFile(engineer, annotated);
+    const noop = runCli([...configure, "--model", "custom", "--json"], { env });
+    assert.equal(JSON.parse(noop.stdout).status, "unchanged");
+    assert.equal(await readFile(engineer, "utf8"), annotated);
+    for (const flags of [["--model", "next", "--reasoning", "high"], ["--reset"]]) {
+      const result = runCli([...configure, ...flags], { env });
+      assert.equal(result.status, 0, result.stderr);
+      const after = await readFile(engineer, "utf8");
+      assert.match(after, /# routing/u);
+      assert.match(after, /# local model/u);
+      assert.equal(parseRole(host, after).model, flags[0] === "--reset" ? undefined : "next");
+    }
+  });
+}
+
+test("a model edit cannot overwrite a lookalike TOML key inside the prompt", async (t) => {
+  const { env, engineer, configure } = await diagnosticFixture(t, "codex");
+  const contents = 'name = "engineering-agent-orchestrator-engineer"\ndescription = "Role"\ndeveloper_instructions = """\nmodel = "example"\n"""\nmodel = "actual"\n';
+  await writeFile(engineer, contents);
+  const result = runCli([...configure, "--model", "new"], { env });
+  assert.equal(result.status, 1, result.stderr);
+  assert.equal(await readFile(engineer, "utf8"), contents);
+});
+
+test("YAML model aliases are protected during configuration and force can restore an unreadable file", async (t) => {
+  const { env, engineer, project, configure } = await diagnosticFixture(t, "claude-code");
+  const original = await readFile(engineer, "utf8");
+  const linked = original.replace("model: inherit", "default: &base sonnet\nmodel: *base # routing");
+  await writeFile(engineer, linked);
+  const edit = runCli([...configure, "--model", "other"], { env });
+  assert.equal(edit.status, 1, edit.stderr);
+  assert.equal(await readFile(engineer, "utf8"), linked);
+  const broken = linked.replace("default: &base sonnet\n", "");
+  await writeFile(engineer, broken);
+  const args = ["claude-code", "--scope", "project", "--project", project];
+  assert.equal(runCli(args, { env }).status, 1);
+  assert.equal(await readFile(engineer, "utf8"), broken);
+  assert.equal(runCli([...args, "--force"], { env }).status, 0);
+  assert.equal(await readFile(engineer, "utf8"), original);
 });
 
 test("unsupported hosts and invalid install options fail before any role is written", async (t) => {

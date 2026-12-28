@@ -21,17 +21,17 @@ Use Node.js 22 or later. Copy the command for your host. Each command installs a
 
 **Codex** uses its active session provider for every role, whether OpenAI or a custom provider. Choose models that this provider serves. Codex currently ignores `model_provider` in role TOML files. EAO accepts custom model IDs without guessing their provider and warns about this restriction. [Codex custom agent configuration](https://learn.chatgpt.com/docs/agent-configuration/subagents)
 
-`user` is the default scope. Project paths must exist. Repeat installs preserve valid model and reasoning overrides unless you supply new values. Unselected roles keep their comments and formatting. Installation stops before writing if a prompt or other setting has changed, or if applying a requested override would discard local comments or formatting. The error identifies the file to review.
+`user` is the default scope. Project paths must exist. To upgrade, run the same install command again. EAO refreshes all three roles from the package, carrying forward only valid model and reasoning settings. Explicit options take precedence. A model-only change keeps the previous reasoning level.
 
-`--force` restores all three packaged role files and their defaults. Save desired overrides first and use this option separately from model options. Other files and host settings are untouched.
+**Back up any custom role instructions or permissions before upgrading.** The package owns these fields. When a role is refreshed, local changes to other fields, comments and formatting can be replaced. Use `--dry-run` to preview replacements. A malformed file, unexpected role identity or invalid selection stops a normal install before the first write.
+
+`--force` restores all three packaged role files and their defaults. Use `--force --dry-run` to see which readable selections will be reset. Save desired overrides first and use this option separately from model options. Other files and host settings are untouched.
 
 Run one EAO operation at a time, and finish editing the selected role files before running it. An installation error can leave some role files updated. Inspect the reported path, correct the problem, and rerun the command.
 
 The EAO installer requires no authentication and does not invoke a harness CLI or model API.
 
 The 0.16 role files include instructions for revised assignments. Engineers identify edits left by withdrawn work, Researchers flag findings that affect other tasks, and Verifiers tie their checks to the current candidate. Install the main workflow skill separately through your harness to get the corresponding orchestration instructions.
-
-When upgrading direct role files, record the model and reasoning settings you want to keep with `doctor --json` for the intended host and project. Changed prompts cause an installation conflict. Review the files, use `install --force` when ready to replace them, then reapply your selections with `models configure`.
 
 ## Locations and platform support
 
@@ -53,7 +53,7 @@ EAO uses `PI_PROFILE` only when `OMP_PROFILE` is unset. An empty value or `defau
 
 Grok Build's [Agents Window](https://docs.grok.com/build/agents-window/subagents) and the legacy Cursor CLI share the `cursor` adapter. EAO accepts either `grok-build` or `cursor` and reports the canonical host ID `cursor` once. The CLI `cursor-agent` loads project-level agents only.
 
-Antigravity CLI user and project agent locations follow its [official custom-agent documentation](https://antigravity.google/docs/subagents/). Version 0.17.1 updates the built-in tool names for all three roles. If earlier direct role files conflict, save any local edits and model selections before using `install --host antigravity --force` in the same scope. Reapply model choices with `models configure`. For plugin-managed roles, update the plugin through your plugin manager.
+Antigravity CLI user and project agent locations follow its [official custom-agent documentation](https://antigravity.google/docs/subagents/). Rerun `eao antigravity` in the same scope to update older role files to the current built-in tool names and retain model selections. For plugin-managed roles, update the plugin through your plugin manager.
 
 Native harness execution has not been verified for every listed host. Use `doctor` to check configuration files, then start a session in your harness to confirm the roles load.
 
@@ -94,7 +94,7 @@ Devin resolves an omitted `model` using its default subagent model. Use `--model
 
 Host defaults and invocation settings can change the effective model. [Oh My Pi](https://github.com/can1357/oh-my-pi/blob/v19.8.3/docs/task-agent-discovery.md#model-and-structured-output-precedence) checks `task.agentModelOverrides` before role files. In [Claude Code](https://code.claude.com/docs/en/sub-agents#choose-a-model), environment overrides can make an explicit `inherit` behave differently from an omitted field.
 
-The command changes only model and host-supported reasoning fields in the selected role file. Existing instructions, descriptions and unrelated frontmatter/TOML fields are preserved. Use `--reset` to remove those override fields from the selected file and let the host resolve configuration normally:
+The command updates the selected role's model and reasoning fields while preserving comments, instructions and unrelated fields. If a layout cannot be edited safely, edit the settings directly. Use `--reset` to clear the selected role's overrides and let the host resolve configuration normally.
 
 ```text
 npx @oovz/eao models configure --host codex --role engineer --reset
