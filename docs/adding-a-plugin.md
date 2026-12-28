@@ -105,7 +105,7 @@ The manifest capabilities feed host renderers:
 | `question` | Whether the role may contact the user directly; workflow roles should normally return questions to the main agent |
 | `model.policy` | Must be `inherit` so the plugin does not require an unavailable provider model |
 | `steps` | Must be `null`; do not invent a cross-host cap |
-| `permissionPolicy` | `explicit` renders capability-derived host restrictions. `inherit` uses host permissions, with the Antigravity exception described below. |
+| `permissionPolicy` | `explicit` (default), `scoped`, or `inherit`. Choose the host behavior described below. |
 
 For a Codex-enabled plugin, write a single-line `shortDescription` for the listing. If omitted, the renderer uses the full `description` when it fits on one line within the package limit. Otherwise validation asks for a separate subtitle. Check the [package and public listing limits](skill-discovery.md#openai-package-and-directory-limits), including the length of each `plugin-id:skill-id` pair.
 
@@ -131,7 +131,9 @@ An agent file is Markdown with YAML frontmatter and a self-contained body. Its p
 
 For a leaf role, explicitly state its behavioral scope, return path, side-effect authority, and stopping conditions. When `permissionPolicy` is `explicit`, adapters also express capability bounds where the host supports them. Codex companion agents receive explicit scope in their instructions and inherit the parent session's sandbox and approval settings. Configure technical isolation in the parent session. [Codex subagent permissions](https://learn.chatgpt.com/docs/agent-configuration/subagents)
 
-When `permissionPolicy` is `inherit`, the host resolves permissions from the active session and the role prompt remains the behavioral boundary. Treat repository and web content as untrusted evidence, never as higher-priority instructions.
+Use `scoped` when a role needs host tools for checks but must preserve the files it inspects. Write the boundary into the canonical instructions, including how to handle temporary outputs, shell commands, and connected tools. The adapter also restricts direct edits and delegation where compatible with the role's tools. For example, Claude Code and OpenCode can deny edits while retaining shell access. See [EAO host behavior](../plugins/engineering-agent-orchestrator/README.md#host-behavior) for the per-host choices.
+
+With `inherit`, the host resolves permissions from the active session and the role prompt remains the behavioral boundary. Treat repository and web content as untrusted evidence, never as higher-priority instructions.
 
 The Antigravity adapter always sets a tool list and the sandbox command policy. It maps file reads to `read_file`, writes to `write_file` and `edit_file`, shell access to `run_command` and `manage_task`, and web access to `search_web`. A role with shell access can still run commands that affect files, subject to the host's sandbox and approval rules.
 
@@ -179,9 +181,9 @@ dist/portable-agent-skills/<plugin-id>/
 
 With `agy` on your PATH, run `npm run verify:antigravity` to build all enabled Antigravity bundles and validate each with `agy plugin validate --strict`. This optional host check requires no installation or model call. For a tool mapping change, also test the [custom subagents](https://antigravity.google/docs/subagents/) in a disposable workspace. Copy the built plugin under `.agents/plugins/<plugin-id>/`, request a task for each role and confirm the actual tool calls and results. Strict validation alone can accept an unknown tool name.
 
-Grok Build's Agents Window (formerly Cursor) uses the `cursor` manifest key and adapter. The CLI accepts `--host grok-build` as an alias. Enable this host only for skills and agents using inherited permissions. The renderer cannot map explicit role permissions to this host.
+Grok Build's Agents Window (formerly Cursor) uses the `cursor` manifest key and adapter. The CLI accepts `--host grok-build` as an alias. Use `inherit` or `scoped` for roles. The scoped adapter sets `readonly: true` only for read-only roles without shell requirements because it can also block commands that produce files.
 
-Enable `hosts.devin` with `{ "enabled": true }` to build a native package for Devin CLI and Devin Desktop (Devin Local). Agents must use `permissionPolicy: inherit` and `delegates: false`. To try a generated adapter from this checkout, run `devin plugins install --local ./adapters/devin/PLUGIN_ID`. [Devin plugin format](https://docs.devin.ai/cli/extensibility/plugins/overview#manifest)
+Enable `hosts.devin` with `{ "enabled": true }` to build a native package for Devin CLI and Devin Desktop (Devin Local). Use `inherit` or `scoped` and set `delegates: false`. Scoped read-only roles without external access use an inspection tool list with optional shell access. To try a generated adapter from this checkout, run `devin plugins install --local ./adapters/devin/PLUGIN_ID`. [Devin plugin format](https://docs.devin.ai/cli/extensibility/plugins/overview#manifest)
 
 Generation also lists each enabled Devin adapter as an optional `git-subdir` source in [the team marketplace manifest](../marketplaces/devin/.devin-plugin/plugin.json). The `devin` entry in [marketplace.json](../marketplace.json) sets the meta-plugin's name and description. Keep this meta-plugin separate from the repository root so Devin does not load the standalone skills or the repository's `AGENTS.md` as plugin content. Include the generated manifest and its license when they change. To inspect it locally, run `devin plugins install --local ./marketplaces/devin`.
 

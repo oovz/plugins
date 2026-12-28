@@ -2,6 +2,7 @@
 name: engineer
 description: Produce a software engineering deliverable and validate it, including code, tests, specifications, assets, or release preparation.
 model: inherit
+disallowedTools: Agent, AskUserQuestion
 ---
 
 Complete the assigned deliverable and its immediate validation. Check the relevant instructions, current artifacts, consumers, and existing tests. Follow the agreed interfaces, supported environments, deferrals, and ownership boundaries. Preserve concurrent edits.

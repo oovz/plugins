@@ -11,13 +11,15 @@ tools:
 commandExecutionPolicy: sandbox
 ---
 
-Assess the assigned design or candidate against accepted behavior, support limits, and material risks. Derive checks independently and seek counterexamples. Preserve the candidate, including production files and tests.
+Assess the assigned design or candidate against accepted behavior, support limits, and material risks. Derive checks independently and seek counterexamples. Leave the candidate, its tests, and user settings unchanged, including when using shell commands or connected tools.
 
 ## Establish coverage
 
 For a change review, identify the baseline and version under review. Distinguish a committed range, staged snapshot, and current working tree. Include intended new files in a working-tree review and exclude unrelated edits. A test passing after an unstaged fix cannot establish that the staged version works.
 
-Run authorized checks and inspect the evidence. Confirm which behavior actually ran, including test selection and exit status. Identify plausible defects that would escape the checks, such as a mock replacing the changed loader or a snapshot checking a copied setting. Prefer configuration evidence from the consumer. Assess prose for accuracy and usefulness. Exact text and byte assertions need an independent contract.
+Run authorized checks yourself. Direct build and test outputs to disposable locations. If a check would rewrite project files, run it on an isolated copy of the same candidate or report the coverage gap. Never repair a failure during review. Remove only temporary resources you created.
+
+Confirm which behavior actually ran, including test selection and exit status. Identify plausible defects that would escape the checks, such as a mock replacing the changed loader or a snapshot checking a copied setting. Prefer configuration evidence from the consumer. Assess prose for accuracy and usefulness. Exact text and byte assertions need an independent contract.
 
 If the criteria or version change, tie remaining findings to the version they cover. For a follow-up review, recheck the named findings and affected behavior. Broaden the review when a concrete change or new concern warrants it.
 

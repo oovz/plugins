@@ -283,7 +283,7 @@ export function validatePluginManifest(manifest, directoryName) {
     assert(typeof agent.description === "string" && agent.description.trim(), `agent ${agent.id} description is required`);
     assert(["read-only", "workspace-write"].includes(agent.workspace), `agent ${agent.id} has invalid workspace capability`);
     for (const capability of ["shell", "external", "delegates", "question"]) assert(typeof agent[capability] === "boolean", `agent ${agent.id}.${capability} must be boolean`);
-    assert(["explicit", "inherit"].includes(agent.permissionPolicy ?? "explicit"), `agent ${agent.id} has invalid permissionPolicy`);
+    assert(["explicit", "scoped", "inherit"].includes(agent.permissionPolicy ?? "explicit"), `agent ${agent.id} has invalid permissionPolicy`);
     assert(agent.model?.policy === "inherit", `agent ${agent.id} must inherit its parent model`);
     assert(agent.steps === null, `agent ${agent.id} must not hard-code a step limit`);
   }

@@ -58,12 +58,23 @@ function parseMarkdownArtifact(content, label) {
 function validateRenderedAgent(plugin, agent, target, artifacts) {
   const flat = flatAgentId(plugin.manifest.id, agent.id);
   const inheritsPermissions = agent.permissionPolicy === "inherit";
+  const scoped = agent.permissionPolicy === "scoped";
+  const readOnly = agent.workspace === "read-only";
   if (target.id === "claude-code") {
     const parsed = parseMarkdownArtifact(artifacts.get(`agents/${agent.id}.md`), `Claude agent ${agent.id}`);
     assert(parsed.frontmatter.name === agent.id && parsed.frontmatter.model === "inherit", `Claude agent ${agent.id} must use scoped id and inherit its model`);
-    if (inheritsPermissions) {
-      assert(parsed.frontmatter.tools === undefined, `Claude permission-inheriting agent ${agent.id} must not set a tools allowlist`);
-      assert(parsed.frontmatter.disallowedTools === undefined, `Claude permission-inheriting agent ${agent.id} must not set disallowedTools`);
+    const denied = new Set(String(parsed.frontmatter.disallowedTools ?? "").split(/,\s*/).filter(Boolean));
+    if (inheritsPermissions || scoped) {
+      assert(parsed.frontmatter.tools === undefined, `Claude agent ${agent.id} must inherit the host's tool pool`);
+      if (inheritsPermissions) {
+        assert(parsed.frontmatter.disallowedTools === undefined, `Claude permission-inheriting agent ${agent.id} must not set disallowedTools`);
+        return;
+      }
+      for (const tool of ["Write", "Edit", "NotebookEdit"]) {
+        assert(denied.has(tool) === readOnly, `Claude agent ${agent.id} has an incorrect restriction on ${tool}`);
+      }
+      assert(denied.has("Agent") === !agent.delegates && denied.has("AskUserQuestion") === !agent.question, `Claude agent ${agent.id} has invalid delegation or question permissions`);
+      if (agent.shell) assert(!denied.has("Bash") && !denied.has("PowerShell"), `Claude agent ${agent.id} must retain shell access`);
       return;
     }
     const tools = new Set(String(parsed.frontmatter.tools).split(/,\s*/).filter(Boolean));
@@ -76,9 +87,8 @@ function validateRenderedAgent(plugin, agent, target, artifacts) {
     if (agent.external) for (const tool of ["WebSearch", "WebFetch"]) assert(tools.has(tool), `Claude external-capable agent ${agent.id} must expose ${tool}`);
     if (agent.delegates) assert(tools.has("Agent"), `Claude delegating agent ${agent.id} must expose Agent`);
     if (agent.question) assert(tools.has("AskUserQuestion"), `Claude question-capable agent ${agent.id} must expose AskUserQuestion`);
-    const denied = String(parsed.frontmatter.disallowedTools ?? "").split(/,\s*/).filter(Boolean);
-    if (!agent.delegates) assert(denied.includes("Agent"), `Claude leaf agent ${agent.id} must deny Agent`);
-    if (!agent.question) assert(denied.includes("AskUserQuestion"), `Claude agent ${agent.id} must deny direct user questions`);
+    if (!agent.delegates) assert(denied.has("Agent"), `Claude leaf agent ${agent.id} must deny Agent`);
+    if (!agent.question) assert(denied.has("AskUserQuestion"), `Claude agent ${agent.id} must deny direct user questions`);
   } else if (target.id === "codex") {
     const value = parseToml(artifacts.get(`companion/agents/${flat}.toml`).toString("utf8"));
     assert(value.name === flat, `Codex agent ${agent.id} has incorrect id`);
@@ -106,21 +116,28 @@ function validateRenderedAgent(plugin, agent, target, artifacts) {
   } else if (target.id === "cursor") {
     const parsed = parseMarkdownArtifact(artifacts.get(`agents/${flat}.md`), `Cursor agent ${agent.id}`);
     const fm = parsed.frontmatter;
-    assert(inheritsPermissions, `Cursor currently supports permission-inheriting agents only: ${agent.id}`);
+    assert(inheritsPermissions || scoped, `Cursor cannot apply explicit permissions to ${agent.id}`);
     assert(fm.name === flat && fm.description === agent.description, `Cursor agent ${agent.id} has invalid identity or description`);
-    assert(fm.model === undefined && fm.readonly === undefined && fm.tools === undefined, `Cursor agent ${agent.id} must not pin a model or add readonly/tool restrictions`);
+    assert(fm.model === undefined && fm.tools === undefined, `Cursor agent ${agent.id} must inherit model and tools`);
+    assert(fm.readonly === (scoped && readOnly && !agent.shell ? true : undefined), `Cursor agent ${agent.id} has an incompatible readonly setting`);
   } else if (target.id === "devin") {
     const { frontmatter } = parseMarkdownArtifact(artifacts.get(`agents/${agent.id}.md`), `Devin agent ${agent.id}`);
     assert(frontmatter.name === agent.id && frontmatter.description === agent.description, `Devin agent ${agent.id} has invalid identity or description`);
-    for (const key of ["model", "allowed-tools", "tools", "max-nesting"]) {
+    for (const key of ["model", "tools", "max-nesting"]) {
       assert(frontmatter[key] === undefined, `Devin agent ${agent.id} must omit ${key}`);
     }
+    const tools = frontmatter["allowed-tools"];
+    if (scoped && readOnly && !agent.external) {
+      assert(Array.isArray(tools) && tools.includes("read"), `Devin agent ${agent.id} must allow reading`);
+      assert(tools.includes("exec") === agent.shell, `Devin agent ${agent.id} has incorrect shell access`);
+      for (const tool of ["write", "edit", "apply_patch", "notebook_edit"]) assert(!tools.includes(tool), `Devin read-only agent ${agent.id} exposes ${tool}`);
+    } else assert(tools === undefined, `Devin agent ${agent.id} must inherit tools`);
   } else if (target.id === "oh-my-pi") {
     const parsed = parseMarkdownArtifact(artifacts.get(`agents/${flat}.md`), `Oh My Pi agent ${agent.id}`);
     const fm = parsed.frontmatter;
     assert(fm.name === flat && fm.description === agent.description, `Oh My Pi agent ${agent.id} has invalid identity or description`);
     assert(fm.model === undefined && fm["thinking-level"] === undefined && fm.thinking === undefined, `Oh My Pi agent ${agent.id} must inherit model and thinking`);
-    if (inheritsPermissions) {
+    if (inheritsPermissions || (scoped && !readOnly)) {
       assert(fm.tools === undefined && fm.spawns === undefined, `Oh My Pi permission-inheriting agent ${agent.id} must not narrow tools or spawn policy`);
       return;
     }
@@ -133,7 +150,7 @@ function validateRenderedAgent(plugin, agent, target, artifacts) {
     if (agent.external) assert(fm.tools.includes("web_search"), `Oh My Pi external-capable agent ${agent.id} must expose web_search`);
     else assert(!fm.tools.includes("web_search"), `Oh My Pi external-denied agent ${agent.id} exposes web_search`);
     if (agent.delegates) assert(fm.tools.includes("task"), `Oh My Pi delegating agent ${agent.id} must expose task`);
-    else assert(!fm.tools.includes("task"), `Oh My Pi leaf agent ${agent.id} exposes task`);
+    else assert(!fm.tools.includes("task") && fm.spawns === undefined, `Oh My Pi leaf agent ${agent.id} exposes task`);
     if (agent.question) assert(fm.tools.includes("ask"), `Oh My Pi question-capable agent ${agent.id} must expose ask`);
     else assert(!fm.tools.includes("ask"), `Oh My Pi agent ${agent.id} exposes ask without question capability`);
   } else if (target.id === "opencode") {
@@ -144,7 +161,16 @@ function validateRenderedAgent(plugin, agent, target, artifacts) {
       assert(fm.permission === undefined && fm.permissions === undefined, `OpenCode permission-inheriting agent ${agent.id} must not set permission rules`);
       return;
     }
-    assert(fm.permission && fm.permissions === undefined, `OpenCode agent ${agent.id} must use permission`);
+    assert(fm.permissions === undefined, `OpenCode agent ${agent.id} must use V1 permission syntax`);
+    if (scoped) {
+      const permission = fm.permission ?? {};
+      assert(permission.edit === (readOnly ? "deny" : undefined), `OpenCode agent ${agent.id} has incorrect edit permissions`);
+      assert(permission.task?.["*"] === (agent.delegates ? undefined : "deny"), `OpenCode agent ${agent.id} has incorrect delegation permissions`);
+      assert(permission.question === (agent.question ? undefined : "deny"), `OpenCode agent ${agent.id} has incorrect question permissions`);
+      assert(permission.bash === undefined && permission.external_directory === undefined, `OpenCode agent ${agent.id} must inherit command and directory access`);
+      return;
+    }
+    assert(fm.permission, `OpenCode agent ${agent.id} must use permission`);
     if (!agent.delegates) assert(fm.permission.task?.["*"] === "deny", `OpenCode leaf agent ${agent.id} must deny task`);
     assert(fm.permission.external_directory === "deny", `OpenCode agent ${agent.id} must deny external_directory`);
     if (agent.workspace === "read-only") assert(fm.permission.edit === "deny", `OpenCode read-only agent ${agent.id} must deny edit`);

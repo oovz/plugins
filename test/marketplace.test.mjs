@@ -762,6 +762,27 @@ test("permission-inheriting agents add no host-level restrictions", async (t) =>
 
 });
 
+test("Grok Build reserves readonly mode for scoped inspection roles without shell checks", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "oovz-scoped-shell-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const roles = [
+    { id: "inspect", shell: false, workspace: "read-only" },
+    { id: "verify", shell: true, workspace: "read-only" },
+    { id: "edit", shell: false, workspace: "workspace-write" },
+  ];
+  await createFixtureMarketplace(root, roles.map(({ id, shell, workspace }) => ({
+    id, version: "1.0.0",
+    options: { shell, workspace, permissionPolicy: "scoped", hosts: { cursor: { enabled: true } } }
+  })));
+  const { plugins } = await validateRepository(root);
+  for (const plugin of plugins) {
+    const role = renderHost(plugin, "grok-build").artifacts.find((artifact) => artifact.path.startsWith("agents/"));
+    const { frontmatter } = parseFrontmatter(role.content.toString("utf8"), role.path);
+    // readonly blocks both file edits and state-changing commands.
+    assert.equal(frontmatter.readonly === true, plugin.manifest.id === "inspect", plugin.manifest.id);
+  }
+});
+
 test("Oh My Pi explicit agents use documented tool names", async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), "oovz-omp-tools-"));
   t.after(() => rm(root, { recursive: true, force: true }));

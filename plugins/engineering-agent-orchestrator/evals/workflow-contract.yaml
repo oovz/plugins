@@ -1,6 +1,6 @@
 schema_version: "3.0.0"
 contract_id: engineering-agent-orchestrator
-contract_version: "3.3.0"
+contract_version: "3.4.0"
 description: Software engineering delegation, integration, and evidence for the requested deliverable.
 
 controller:
@@ -98,9 +98,20 @@ follow_ups:
   overlapping_reassignment_requires: previous_writer_stopped_and_current_state_checked
 
 runtime_permissions:
-  canonical_policy: inherit
+  canonical_policy: scoped
+  read_only:
+    roles: [researcher, verifier]
+    preserve: [candidate, tests, user_settings]
+    permitted_checks: authorized_commands_with_isolated_temporary_outputs
+  instructions_apply_to_shell_and_connected_tools: true
+  filesystem_isolation: host_controlled
   plugin_emitted_host_restrictions:
-    default: none
+    claude-code: deny_edit_tools_for_read_only_roles_and_delegation_for_all
+    opencode: deny_edit_for_read_only_roles_and_task_for_all
+    oh-my-pi: read_only_role_tool_lists_allow_shell_and_researcher_web_search
+    devin: verifier_tool_list_allows_inspection_and_test_commands
+    codex: parent_sandbox_with_role_instructions
+    cursor: role_instructions_preserve_shell_checks
     antigravity:
       tools: explicit_allowlist
       command_execution_policy: sandbox

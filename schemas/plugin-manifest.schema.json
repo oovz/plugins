@@ -320,6 +320,7 @@
         "permissionPolicy": {
           "enum": [
             "explicit",
+            "scoped",
             "inherit"
           ],
           "default": "explicit"

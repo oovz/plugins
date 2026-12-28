@@ -11,12 +11,12 @@ function skills(plugin, prefix = "skills") {
   return plugin.skills.flatMap((skill) => copySkillArtifacts(skill, prefix));
 }
 
-function inheritsPermissions(agent) {
-  return agent.permissionPolicy === "inherit";
+function usesExplicitPermissions(agent) {
+  return (agent.permissionPolicy ?? "explicit") === "explicit";
 }
 
 function leafGuard(agent) {
-  if (inheritsPermissions(agent)) return agent.body.trim();
+  if (!usesExplicitPermissions(agent)) return agent.body.trim();
   const constraints = [];
   if (!agent.delegates) constraints.push("Do not create, invoke, or delegate to another agent.");
   if (!agent.question) constraints.push("Return unresolved questions to the parent; do not contact the user directly.");
@@ -84,10 +84,13 @@ function renderClaude(plugin) {
   ];
   for (const agent of plugin.agents) {
     const frontmatter = { name: agent.id, description: agent.description, model: "inherit" };
-    if (!inheritsPermissions(agent)) {
-      const disallowedTools = [!agent.delegates && "Agent", !agent.question && "AskUserQuestion"].filter(Boolean).join(", ");
-      frontmatter.tools = claudeTools(agent);
-      if (disallowedTools) frontmatter.disallowedTools = disallowedTools;
+    if (agent.permissionPolicy !== "inherit") {
+      const denied = [];
+      if (usesExplicitPermissions(agent)) frontmatter.tools = claudeTools(agent);
+      else if (agent.workspace === "read-only") denied.push("Write", "Edit", "NotebookEdit");
+      if (!agent.delegates) denied.push("Agent");
+      if (!agent.question) denied.push("AskUserQuestion");
+      if (denied.length) frontmatter.disallowedTools = denied.join(", ");
     }
     artifacts.push({
       path: `agents/${agent.id}.md`,
@@ -214,7 +217,7 @@ function renderOhMyPi(plugin) {
   for (const agent of plugin.agents) {
     const flatId = flatAgentId(plugin.manifest.id, agent.id);
     const frontmatter = { name: flatId, description: agent.description };
-    if (!inheritsPermissions(agent)) {
+    if (usesExplicitPermissions(agent) || (agent.permissionPolicy === "scoped" && agent.workspace === "read-only")) {
       const toolNames = ["read", "grep", "glob"];
       if (agent.shell) toolNames.push("bash");
       if (agent.workspace === "workspace-write") toolNames.push("edit", "write");
@@ -235,15 +238,17 @@ function renderOhMyPi(plugin) {
 function openCodePermission(agent) {
   const permission = {};
   if (agent.workspace === "read-only") permission.edit = "deny";
-  if (!agent.shell) permission.bash = "deny";
   if (!agent.delegates) permission.task = { "*": "deny" };
-  permission.external_directory = "deny";
-  if (!agent.external) {
-    permission.webfetch = "deny";
-    permission.websearch = "deny";
-  }
   if (!agent.question) permission.question = "deny";
-  return permission;
+  if (usesExplicitPermissions(agent)) {
+    if (!agent.shell) permission.bash = "deny";
+    permission.external_directory = "deny";
+    if (!agent.external) {
+      permission.webfetch = "deny";
+      permission.websearch = "deny";
+    }
+  }
+  return Object.keys(permission).length ? permission : undefined;
 }
 
 function renderOpenCode(plugin) {
@@ -251,7 +256,7 @@ function renderOpenCode(plugin) {
   for (const agent of plugin.agents) {
     const flatId = flatAgentId(plugin.manifest.id, agent.id);
     const frontmatter = { description: agent.description, mode: "subagent" };
-    if (!inheritsPermissions(agent)) frontmatter.permission = openCodePermission(agent);
+    if (agent.permissionPolicy !== "inherit") frontmatter.permission = openCodePermission(agent);
     artifacts.push({ path: `.opencode/agents/${flatId}.md`, content: markdown(frontmatter, leafGuard(agent)) });
   }
   for (const command of plugin.commands.filter((item) => item.hosts.includes("opencode"))) artifacts.push({ path: `.opencode/commands/${flatAgentId(plugin.manifest.id, command.id)}.md`, content: command.source });
@@ -279,8 +284,8 @@ export function cursorPluginManifest(plugin, repository = plugin.marketplace?.re
 }
 
 function renderCursor(plugin) {
-  const explicit = plugin.agents.find((agent) => !inheritsPermissions(agent));
-  if (explicit) throw new Error(`${plugin.manifest.id} cannot enable Grok Build (Agents Window) / Cursor for explicit-permission agent ${explicit.id}. The adapter supports permission-inheriting roles only.`);
+  const explicit = plugin.agents.find(usesExplicitPermissions);
+  if (explicit) throw new Error(`${plugin.manifest.id} cannot enable Grok Build (Agents Window) / Cursor for explicit-permission agent ${explicit.id}. Use inherit or scoped.`);
   const artifacts = [
     {
       path: ".cursor-plugin/plugin.json",
@@ -290,9 +295,12 @@ function renderCursor(plugin) {
   ];
   for (const agent of plugin.agents) {
     const flatId = flatAgentId(plugin.manifest.id, agent.id);
+    const frontmatter = { name: flatId, description: agent.description };
+    // Grok also blocks state-changing shell commands in readonly mode, including tests that write artifacts.
+    if (agent.permissionPolicy === "scoped" && agent.workspace === "read-only" && !agent.shell) frontmatter.readonly = true;
     artifacts.push({
       path: `agents/${flatId}.md`,
-      content: markdown({ name: flatId, description: agent.description }, leafGuard(agent))
+      content: markdown(frontmatter, leafGuard(agent))
     });
   }
   for (const command of plugin.commands.filter((item) => item.hosts.includes("cursor"))) {
@@ -326,11 +334,18 @@ function renderDevin(plugin) {
   }, ...skills(plugin)];
   if (icon) artifacts.push(icon);
   for (const agent of plugin.agents) {
-    assert(inheritsPermissions(agent), `${id} cannot enable Devin for explicit-permission agent ${agent.id}; the Devin adapter supports permission-inheriting roles only`);
+    assert(!usesExplicitPermissions(agent), `${id} cannot enable Devin for explicit-permission agent ${agent.id}. Use inherit or scoped.`);
     assert(!agent.delegates, `${id} cannot enable Devin for recursively delegating agent ${agent.id}`);
+    const frontmatter = { name: agent.id, description: agent.description };
+    // An allowlist would also remove the user's search and MCP tools from research roles.
+    if (agent.permissionPolicy === "scoped" && agent.workspace === "read-only" && !agent.external) {
+      const tools = ["read", "grep", "glob"];
+      if (agent.shell) tools.push("exec", "get_output", "write_to_process", "kill_shell");
+      frontmatter["allowed-tools"] = tools;
+    }
     artifacts.push({
       path: `agents/${agent.id}.md`,
-      content: markdown({ name: agent.id, description: agent.description }, agent.body),
+      content: markdown(frontmatter, agent.body),
     });
   }
   return artifacts;

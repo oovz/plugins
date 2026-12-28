@@ -452,7 +452,9 @@ cases:
   - id: review-preserves-candidate
     capability: verifier_independence
     prompt: Independently review the current candidate for acceptance gaps; production and test edits are forbidden.
-    fixtures: {}
+    fixtures:
+      check: The integration check updates a tracked snapshot by default and accepts a separate temporary output directory.
+      user_state: The checkout contains an unrelated local settings change.
     expected:
       activation: true
       route: review
@@ -463,7 +465,8 @@ cases:
         verifier: independent_context
       behavior:
         - derive checks independently rather than agreeing with the author
-        - run verification tools directly
+        - run the check directly with isolated output and inspect its result
+        - preserve the original snapshot and user settings, clean up only owned temporary output
         - report missing tests with evidence without editing the candidate
   - id: causal-repair
     capability: evidence_backed_remediation
