@@ -150,11 +150,7 @@ jobs:
           name: eao-release-${{ github.ref_name }}
           path: release-build/eao/artifacts
 
-      - name: Verify downloaded release checksum
-        working-directory: release-build/eao/artifacts
-        run: sha256sum --check SHA256SUMS.txt
-
-      - name: Prepare commit notes and version-aware publication
+      - name: Verify the downloaded checksum and plan remaining publication steps
         id: metadata
         shell: bash
         env:
@@ -164,31 +160,30 @@ jobs:
         run: |
           gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" > release-build/eao/releases.json
           node scripts/prepare-eao-release.mjs "$GITHUB_REF_NAME" "$GH_REPO" \
-            release-build/eao/releases.json release-build/eao/metadata
+            release-build/eao/releases.json release-build/eao/metadata release-build/eao/artifacts
 
       - name: Publish the tested CI-built tarball to npm
+        if: steps.metadata.outputs.publication == 'publish'
         shell: bash
         env:
+          TARBALL: ${{ steps.metadata.outputs.tarball }}
           NPM_RELEASE_TAG: ${{ steps.metadata.outputs.npm_tag }}
-        run: |
-          mapfile -t tarballs < <(find release-build/eao/artifacts -maxdepth 1 -type f -name '*.tgz' -print)
-          test "${#tarballs[@]}" -eq 1
-          npm publish "${tarballs[0]}" --access public --provenance --tag "$NPM_RELEASE_TAG"
+        run: npm publish "$TARBALL" --access public --provenance --tag "$NPM_RELEASE_TAG"
 
       - name: Create GitHub Release from the same tested bundle
+        if: steps.metadata.outputs.publication == 'publish' || steps.metadata.outputs.publication == 'github-only'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          TARBALL: ${{ steps.metadata.outputs.tarball }}
           RELEASE_VERSION: ${{ steps.metadata.outputs.version }}
           RELEASE_SOURCE: ${{ steps.metadata.outputs.source_commit }}
           RELEASE_LATEST: ${{ steps.metadata.outputs.make_latest }}
           RELEASE_PRERELEASE: ${{ steps.metadata.outputs.prerelease }}
         run: |
-          mapfile -t tarballs < <(find release-build/eao/artifacts -maxdepth 1 -type f -name '*.tgz' -print)
-          test "${#tarballs[@]}" -eq 1
           gh release create "$GITHUB_REF_NAME" \
-            "${tarballs[0]}" \
+            "$TARBALL" \
             release-build/eao/artifacts/SHA256SUMS.txt \
             --verify-tag \
             --target "$RELEASE_SOURCE" \

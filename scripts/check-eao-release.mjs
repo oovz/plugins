@@ -4,12 +4,12 @@ import { assertEaoReleaseVersionAlignment } from "./lib/eao-release-version.mjs"
 await assertEaoReleaseVersionAlignment({ requireStaged: true });
 
 import { createHash } from "node:crypto";
-import { lstat, readFile, readdir } from "node:fs/promises";
+import { lstat, readFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { readTarEntriesFromGzip } from "./lib/deterministic-npm-tar.mjs";
-import { EAO_CLI_TAG_PREFIX } from "./lib/eao-release-metadata.mjs";
+import { EAO_CLI_TAG_PREFIX, readEaoArtifacts } from "./lib/eao-release-metadata.mjs";
 
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -67,17 +67,7 @@ export async function checkEaoRelease(tag, options = {}) {
   if (!/^[a-f0-9]{64}$/iu.test(payload.roleDigest ?? "")) throw new Error("The staged configuration manifest must bind a 64-character role digest.");
   if (payload.sourceCommit !== staged.sourceCommit) throw new Error("The staged payload manifest sourceCommit does not match the package sourceCommit.");
 
-  const releaseFiles = await readdir(releaseRoot);
-  const tarballs = releaseFiles.filter((name) => name.endsWith(".tgz"));
-  const expectedTarball = `oovz-eao-${source.version}.tgz`;
-  if (tarballs.length !== 1 || tarballs[0] !== expectedTarball || releaseFiles.length !== 2 || !releaseFiles.includes("SHA256SUMS.txt")) {
-    throw new Error(`release-build/eao/artifacts must contain only ${expectedTarball} and SHA256SUMS.txt.`);
-  }
-  const tarball = path.join(releaseRoot, expectedTarball);
-  const checksum = path.join(releaseRoot, "SHA256SUMS.txt");
-  const tarballBytes = await readFile(tarball);
-  const digest = createHash("sha256").update(tarballBytes).digest("hex");
-  if (await readFile(checksum, "utf8") !== `${digest}  ${expectedTarball}\n`) throw new Error("SHA256SUMS.txt does not match the release tarball.");
+  const { tarball, checksum, digest, tarballBytes } = await readEaoArtifacts(releaseRoot, source.version);
   const entries = readTarEntriesFromGzip(tarballBytes);
   const archiveJson = (entryPath, label) => {
     const matches = entries.filter((entry) => entry.path === entryPath);

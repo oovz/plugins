@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { readFile, readdir } from "node:fs/promises";
+import path from "node:path";
 import { compare, prerelease } from "semver";
 import { SEMVER_PATTERN } from "./marketplace.mjs";
 import { gitOutput, previousReleaseTag, publishedReleases, releaseSource, renderReleaseNotes, versionFromTag } from "./release-metadata.mjs";
@@ -26,14 +29,14 @@ export async function npmVersionsForRelease(tag, releases, request = fetch) {
   if (!identity) throw new Error(`Invalid EAO CLI release tag: ${tag}`);
   const response = await request(`https://registry.npmjs.org/${identity.name.replace("/", "%2f")}`);
   if (response.status === 404 && identity.name === "@oovz/eao" && !publishedReleases(releases, EAO_CLI_TAG_PREFIX).length) {
-    return [];
+    return {};
   }
   if (!response.ok) throw new Error(`Cannot read ${identity.name} versions from npm (HTTP ${response.status}).`);
   const { name, versions } = await response.json();
   if (name !== identity.name || !versions || typeof versions !== "object" || Array.isArray(versions) || !Object.keys(versions).length) {
     throw new Error(`Invalid registry metadata for ${identity.name}.`);
   }
-  return Object.keys(versions);
+  return versions;
 }
 
 export function planEaoRelease({ tag, releases, publishedVersions }) {
@@ -64,16 +67,9 @@ export function planEaoRelease({ tag, releases, publishedVersions }) {
   };
 }
 
-export function assertEaoPromotion(plan, viewResult) {
+function assertPublishedIdentity(plan, publishedPackage) {
   const identity = cliIdentity(plan.tag);
-  if (!identity || identity.version !== plan.version || prerelease(plan.version) !== null || plan.npmTag !== "latest") {
-    throw new Error("Only the newest published stable EAO version may be promoted to npm latest.");
-  }
-  // npm 12 wraps even an exact-version npm view query in an array.
-  const packages = Array.isArray(viewResult) ? viewResult : [viewResult];
-  if (packages.length !== 1) throw new Error("Expected exactly one published package from npm view.");
-  const [publishedPackage] = packages;
-  if (!/^[a-f0-9]{40}$/u.test(plan.sourceCommit ?? "")
+  if (!identity || identity.version !== plan.version || !/^[a-f0-9]{40}$/u.test(plan.sourceCommit ?? "")
     || publishedPackage?.name !== identity.name
     || publishedPackage.version !== plan.version
     || publishedPackage.roleSourceVersion !== plan.version
@@ -81,6 +77,60 @@ export function assertEaoPromotion(plan, viewResult) {
     throw new Error("Published npm package identity does not match the selected release tag.");
   }
   return `${identity.name}@${plan.version}`;
+}
+
+export function assertEaoPromotion(plan, viewResult) {
+  if (prerelease(plan.version) !== null || plan.npmTag !== "latest") {
+    throw new Error("Only the newest published stable EAO version may be promoted to npm latest.");
+  }
+  // npm 12 wraps even an exact-version npm view query in an array.
+  const packages = Array.isArray(viewResult) ? viewResult : [viewResult];
+  if (packages.length !== 1) throw new Error("Expected exactly one published package from npm view.");
+  return assertPublishedIdentity(plan, packages[0]);
+}
+
+export async function readEaoArtifacts(directory, version) {
+  const files = await readdir(directory);
+  const filename = `oovz-eao-${version}.tgz`;
+  if (files.length !== 2 || !files.includes(filename) || !files.includes("SHA256SUMS.txt")) {
+    throw new Error(`${directory} must contain only ${filename} and SHA256SUMS.txt.`);
+  }
+  const tarball = path.join(directory, filename);
+  const checksum = path.join(directory, "SHA256SUMS.txt");
+  const tarballBytes = await readFile(tarball);
+  const digest = createHash("sha256").update(tarballBytes).digest("hex");
+  const checksumBytes = await readFile(checksum);
+  if (checksumBytes.toString("utf8") !== `${digest}  ${filename}\n`) throw new Error("SHA256SUMS.txt does not match the release tarball.");
+  return { tarball, checksum, digest, tarballBytes, checksumBytes };
+}
+
+export function eaoPublicationAction(plan, versions, releases, candidate) {
+  const matching = releases.filter((release) => release.tag_name === plan.tag);
+  const [existing] = matching;
+  if (matching.length > 1 || (existing && (existing.draft || !existing.published_at))) {
+    throw new Error(`Review the existing GitHub draft or conflicting releases for ${plan.tag} before retrying.`);
+  }
+  if (!Object.hasOwn(versions, plan.version)) {
+    if (existing) throw new Error(`GitHub already lists ${plan.tag} but npm has no corresponding version.`);
+    return "publish";
+  }
+
+  const published = versions[plan.version];
+  const name = assertPublishedIdentity(plan, published);
+  const integrity = "sha512-" + createHash("sha512").update(candidate.tarballBytes).digest("base64");
+  if (published.dist?.integrity !== integrity) {
+    throw new Error(`Cannot verify that npm's ${name} is the tested tarball. Check the published integrity before retrying.`);
+  }
+  if (!existing) return "github-only";
+
+  // The previous attempt may have completed before the runner received a response.
+  const hasAsset = (file, hash) => existing.assets?.some((asset) =>
+    asset.name === path.basename(file) && asset.state === "uploaded" && asset.digest === `sha256:${hash}`);
+  if (existing.prerelease !== plan.prerelease || !hasAsset(candidate.tarball, candidate.digest)
+    || !hasAsset(candidate.checksum, createHash("sha256").update(candidate.checksumBytes).digest("hex"))) {
+    throw new Error(`Check the published GitHub Release for ${plan.tag}. Its status or assets cannot be verified.`);
+  }
+  return "complete";
 }
 
 export async function prepareEaoRelease({ root, tag, repository, releases, publishedVersions, sourceCommit }) {

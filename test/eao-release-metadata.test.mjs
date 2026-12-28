@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
-import { assertEaoPromotion, npmVersionsForRelease, planEaoRelease, prepareEaoRelease } from "../scripts/lib/eao-release-metadata.mjs";
+import { assertEaoPromotion, eaoPublicationAction, npmVersionsForRelease, planEaoRelease, prepareEaoRelease, readEaoArtifacts } from "../scripts/lib/eao-release-metadata.mjs";
 
 const execFileAsync = promisify(execFile);
 const repository = "oovz/plugins";
@@ -145,7 +146,7 @@ test("prereleases use version-specific npm tags and never become latest", () => 
 test("only the new CLI can start without an npm version history", async () => {
   const missing = async () => new Response(null, { status: 404 });
   const tag = "eao-cli-v0.16.0";
-  assert.deepEqual(await npmVersionsForRelease(tag, [legacyCliRelease("0.14.4")], missing), []);
+  assert.deepEqual(await npmVersionsForRelease(tag, [legacyCliRelease("0.14.4")], missing), {});
   await assert.rejects(npmVersionsForRelease(tag, [release("eao-cli-v0.15.0")], missing), /HTTP 404/);
   await assert.rejects(npmVersionsForRelease("sew-v0.14.4", [], missing), /HTTP 404/);
   await assert.rejects(npmVersionsForRelease(tag, [], async () => new Response(null, { status: 401 })), /HTTP 401/);
@@ -160,10 +161,70 @@ test("release planning sees prereleases and later stable versions without a late
   });
   const prereleases = { "0.17.0-rc.1": {} };
   const initial = await lookup(prereleases);
-  assert.deepEqual(initial, ["0.17.0-rc.1"]);
-  assert.equal(planEaoRelease({ tag, releases: [], publishedVersions: initial }).npmTag, "latest");
-  const publishedVersions = await lookup({ ...prereleases, "0.17.0": {} });
+  assert.deepEqual(initial, prereleases);
+  assert.equal(planEaoRelease({ tag, releases: [], publishedVersions: Object.keys(initial) }).npmTag, "latest");
+  const publishedVersions = Object.keys(await lookup({ ...prereleases, "0.17.0": {} }));
   assert.equal(planEaoRelease({ tag, releases: [], publishedVersions }).npmTag, "release-0.16.0");
+});
+
+async function publicationFixture(t) {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "eao-publication-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const version = "1.2.0-rc.1";
+  const tag = `eao-cli-v${version}`;
+  const sourceCommit = "a".repeat(40);
+  const plan = { ...planEaoRelease({ tag, releases: [], publishedVersions: [version, "1.3.0"] }), sourceCommit };
+  const filename = `oovz-eao-${version}.tgz`;
+  const bytes = Buffer.from("tested tarball bytes");
+  const sha256 = (content) => createHash("sha256").update(content).digest("hex");
+  const checksum = `${sha256(bytes)}  ${filename}\n`;
+  await writeFile(path.join(directory, filename), bytes);
+  await writeFile(path.join(directory, "SHA256SUMS.txt"), checksum);
+  const candidate = await readEaoArtifacts(directory, version);
+  const published = {
+    name: "@oovz/eao", version, sourceCommit, roleSourceVersion: version,
+    dist: { integrity: "sha512-" + createHash("sha512").update(bytes).digest("base64") },
+  };
+  const github = release(tag, { prerelease: true, assets: [
+    { name: filename, state: "uploaded", digest: `sha256:${sha256(bytes)}` },
+    { name: "SHA256SUMS.txt", state: "uploaded", digest: `sha256:${sha256(checksum)}` },
+  ] });
+  return { plan, candidate, published, github, directory };
+}
+
+test("a retry resumes at GitHub only for the same tested npm package, even for a prerelease", async (t) => {
+  const { plan, candidate, published } = await publicationFixture(t);
+  const versions = await npmVersionsForRelease(plan.tag, [], async () =>
+    Response.json({ name: published.name, versions: { [plan.version]: published, "1.3.0": {} } }));
+  assert.equal(eaoPublicationAction(plan, {}, [], candidate), "publish");
+  assert.equal(eaoPublicationAction(plan, versions, [], candidate), "github-only");
+  for (const mismatch of [
+    null, { ...published, name: "@oovz/sew" }, { ...published, version: "1.2.0" },
+    { ...published, roleSourceVersion: "1.2.0" }, { ...published, sourceCommit: "b".repeat(40) },
+    { ...published, dist: {} }, { ...published, dist: { integrity: "sha512-YQ==" } },
+  ]) {
+    assert.throws(() => eaoPublicationAction(plan, { [plan.version]: mismatch }, [], candidate), /identity|integrity/u);
+  }
+});
+
+test("completed releases skip both writes, while drafts and inconsistent assets require review", async (t) => {
+  const { plan, candidate, published, github } = await publicationFixture(t);
+  const versions = { [plan.version]: published };
+  assert.equal(eaoPublicationAction(plan, versions, [github], candidate), "complete");
+  assert.throws(() => eaoPublicationAction(plan, {}, [github], candidate), /npm/u);
+  for (const record of [
+    { ...github, draft: true, published_at: null }, { ...github, prerelease: false },
+    { ...github, assets: [github.assets[0]] },
+    { ...github, assets: [{ ...github.assets[0], digest: "sha256:invalid" }, github.assets[1]] },
+  ]) {
+    assert.throws(() => eaoPublicationAction(plan, versions, [record], candidate), /GitHub/u);
+  }
+});
+
+test("publication rejects a downloaded candidate whose checksum no longer matches", async (t) => {
+  const { directory, plan, candidate } = await publicationFixture(t);
+  await writeFile(candidate.tarball, "different bytes");
+  await assert.rejects(readEaoArtifacts(directory, plan.version), /SHA256SUMS/u);
 });
 
 test("the first release has no previous tag", () => {
