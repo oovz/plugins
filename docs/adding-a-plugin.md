@@ -185,7 +185,9 @@ Enable `hosts.devin` with `{ "enabled": true }` to build a native package for De
 
 Generation also lists each enabled Devin adapter as an optional `git-subdir` source in [the team marketplace manifest](../marketplaces/devin/.devin-plugin/plugin.json). The `devin` entry in [marketplace.json](../marketplace.json) sets the meta-plugin's name and description. Keep this meta-plugin separate from the repository root so Devin does not load the standalone skills or the repository's `AGENTS.md` as plugin content. Include the generated manifest and its license when they change. To inspect it locally, run `devin plugins install --local ./marketplaces/devin`.
 
-The portable bundle retains the project discovery prefix: its skills are below `.agents/skills/<skill-id>/`, not a top-level `skills/` directory.
+For skill-only plugins, the Codex adapter also provides an [Agent Plugins](https://agent-plugins.org/specification) 1.0.0 package. Its root `plugin.json` and `skills/` share the same files used by Codex. The [Codex compatibility overlay](https://developers.openai.com/plugins/build/plugins#add-an-openai-and-codex-overlay) supplies the listing and icon. Keep host-specific adapters for components such as subagent definitions and separate marketplace discovery.
+
+The `portable-agent-skills` project bundle retains the discovery prefix `.agents/skills/<skill-id>/`.
 
 To install all skills from a portable bundle into a project, use the plugin ID (`tauri-v2-development` or `browser-extension-debugger`). For a single skill, follow the [standalone installation guide](../README.md#standalone-skills).
 

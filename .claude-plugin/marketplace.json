@@ -36,7 +36,7 @@
       "source": "./adapters/claude-code/tauri-v2-development",
       "description": "Guidance for building, securing, testing, upgrading, and shipping Tauri v2 desktop applications on Windows, macOS, and Linux.",
       "displayName": "Tauri v2 Desktop",
-      "version": "2.1.1",
+      "version": "2.1.2",
       "author": {
         "name": "Otto",
         "url": "https://github.com/oovz/plugins"

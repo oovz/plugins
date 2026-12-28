@@ -225,6 +225,13 @@ async function validatePlugin(plugin) {
     if (target.id === "codex") {
       const manifest = JSON.parse(artifacts.get(".codex-plugin/plugin.json"));
       validateCodexPackageText(plugin, manifest);
+      if (artifacts.has("plugin.json")) {
+        const portable = JSON.parse(artifacts.get("plugin.json"));
+        assert(portable.name === manifest.name && portable.name.length <= 64 && portable.version === manifest.version,
+          `Agent Plugins manifest for ${plugin.manifest.id} must have a valid name and match the Codex package`);
+        assert(plugin.skills.length > 0 && !plugin.agents.length && !plugin.commands.length && !plugin.hostFiles.length,
+          `Agent Plugins packaging currently supports skills only: ${plugin.manifest.id}`);
+      }
       const skills = plugin.skills.length > 0 ? "./skills/" : undefined;
       const codexComponents = classifyCodexComponents(plugin.manifest.components);
       const hooks = codexComponents.nativeFiles.find((file) => file.nativeKind === "hooks");

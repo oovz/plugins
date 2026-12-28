@@ -2,7 +2,7 @@
   "$schema": "../../schemas/plugin-manifest.schema.json",
   "schemaVersion": 2,
   "id": "tauri-v2-development",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "displayName": "Tauri v2 Desktop",
   "shortDescription": "Build and ship Tauri v2 apps",
   "description": "Guidance for building, securing, testing, upgrading, and shipping Tauri v2 desktop applications on Windows, macOS, and Linux.",

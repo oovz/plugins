@@ -24,7 +24,7 @@ Use the official documentation links in those references for uncommon details. V
 
 ## Security boundaries
 
-Keep external-input validation and authorization in Rust. Grant only the permissions and scopes the feature needs; preserve CSP, updater signature verification, and OS signing. Keep secrets in Rust or the operating-system credential store.
+Keep external-input validation and authorization in Rust. Review the combined permissions and scopes of each affected window and webview. Grant only the access the feature needs. Preserve CSP, updater signature verification, and OS signing. Keep secrets in Rust or the operating-system credential store.
 
 Bundled local application content may invoke ordinary custom commands registered through `invoke_handler` by default. Per-command capability control requires enrollment through `tauri_build::AppManifest::commands` and explicit permissions. On Tauri 2.11.1 and later, remote-origin IPC is always ACL-resolved and requires an explicit, narrowly scoped remote capability. Apply the detailed rules in the security reference before changing this boundary.
 
@@ -32,9 +32,11 @@ Bundled local application content may invoke ordinary custom commands registered
 
 For an IPC or native feature, settle the backend contract and stable serializable errors, register commands and initialize plugins once, grant narrow capabilities, and connect the frontend using the project's existing conventions. Include lifecycle cleanup for listeners, windows, child processes, and resources the feature creates. Use the security and runtime references for the applicable mechanics.
 
-Keep implementation and immediate tests together. Select logic, native integration, or artifact checks from the changed behavior and required project gates. Run actual repository commands with its package manager and supported Rust feature combinations; `--all-features` is appropriate only when those features coexist.
+For routine changes, run focused checks on the current machine and use the project's CI builds. Add native tests on specific targets when the changed behavior depends on them. Keep required project gates and use the project's package manager and supported Rust feature combinations. Run `--all-features` only when those features coexist.
 
-For visual behavior, establish whether the available tools can inspect image pixels. Inspect actual native screenshots when capable; otherwise preserve evidence for an image-capable reviewer and report visual inspection as pending. Follow the testing reference's affected-target matrix for native and delivery changes. Complete release acceptance against installed artifacts on every shipped OS/architecture, or report the unverified targets and required release decision.
+For visual behavior, establish whether the available tools can inspect image pixels. Inspect actual native screenshots when capable. Otherwise preserve evidence for an image-capable reviewer and report visual inspection as pending.
+
+For release acceptance, verify installed artifacts on every shipped OS and architecture. Identify any missing coverage and the decision needed before release.
 
 ## Completion evidence
 

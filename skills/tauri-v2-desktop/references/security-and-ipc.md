@@ -8,11 +8,11 @@ Use this reference for application commands, core/plugin permissions, remote con
 
 Bundled local application content may invoke ordinary application commands registered with `tauri::Builder::invoke_handler` by default. Capability files chiefly control frontend access to Tauri core and plugin commands.
 
-To enroll custom commands in the capability ACL, declare them in `build.rs` with `tauri_build::AppManifest::commands`, generate permissions, and grant only those permissions to the intended windows/webviews. Confirm the current manifest/permission syntax in the [capabilities documentation](https://v2.tauri.app/security/capabilities/).
+Use [`tauri_build::AppManifest::commands`](https://docs.rs/tauri-build/latest/tauri_build/struct.AppManifest.html#method.commands) in `build.rs` to generate permissions for application commands. Enabling the app ACL also affects existing local callers. Inventory all registered commands and grant the permissions each caller still needs.
 
 ### Remote origins (Tauri 2.11.1 and later)
 
-Remote-origin IPC is always ACL-resolved, even without an `AppManifest`. A remote origin needs an explicit, narrowly scoped remote capability before it can reach a custom command.
+[Tauri 2.11.1](https://v2.tauri.app/release/tauri/v2.11.1/) and later check remote IPC against the ACL even without an `AppManifest`. A remote origin needs an explicit, narrowly scoped remote capability before it can reach a custom command.
 
 Regardless of the ACL model, Rust must authorize the action. A permitted caller can still supply malicious arguments.
 
@@ -63,19 +63,56 @@ Never concatenate untrusted text into a shell command. Prefer a fixed executable
 
 ## Capabilities and remote content
 
-Capability files under `src-tauri/capabilities/` are discovered automatically unless `app.security.capabilities` explicitly selects a subset. Use exact platform names: `linux`, `macOS`, and `windows`.
+Tauri discovers files under `src-tauri/capabilities/` unless `app.security.capabilities` explicitly selects a subset. Check platform filters (`linux`, `macOS`, `windows`) and any inline or runtime grants.
 
-Bind capabilities to explicit window/webview labels when feasible. Grant narrow plugin operations (`readFile`, not blanket filesystem access) and narrow path/URL scopes. Validate generated schemas after dependency updates because permission identifiers and configuration schemas can change.
+Before changing access, list the effective commands and scopes for each affected window and webview by platform and origin. Compare the result after the change using Tauri's [capability rules](https://v2.tauri.app/security/capabilities/).
 
-Avoid remote content in privileged webviews. If a remote origin must call native APIs:
+- Matching capabilities merge. Adding a narrower grant leaves broader grants in place. Check wildcards, permission sets, plugin scopes and denials when calculating effective access.
+- A matching [`windows` label](https://v2.tauri.app/reference/acl/capability/#windows) covers every webview in that window. To target a single webview, specify `webviews` and omit `windows`.
+- On Linux, Tauri cannot distinguish an embedded iframe's IPC requests from the window's own requests. Keep untrusted frames out of privileged windows. Use a separate, minimally privileged window and review its [content security policy](https://v2.tauri.app/security/csp/).
 
-- pin HTTPS origins as narrowly as possible;
-- account for redirects and navigations;
-- expose only the minimum commands and plugin permissions;
-- use a dedicated low-privilege webview where practical;
-- never place secrets in injected scripts, query strings, or events.
+### Local file access
 
-Review [content security policy](https://v2.tauri.app/security/csp/) and [capabilities](https://v2.tauri.app/security/capabilities/) together.
+With the [filesystem plugin](https://v2.tauri.app/plugin/file-system/#permission-table) initialized, map `readFile` to `fs:allow-read-file` and `readTextFile` to `fs:allow-read-text-file`. Grant only the operation and paths needed. For example, `src-tauri/capabilities/preferences.json` lets the local `settings` webview read one text file.
+
+```json
+{
+  "identifier": "read-preferences",
+  "webviews": ["settings"],
+  "permissions": [{
+    "identifier": "fs:allow-read-text-file",
+    "allow": [{ "path": "$APPDATA/preferences.json" }]
+  }]
+}
+```
+
+### One remote command
+
+Keep remote content out of privileged webviews. If a trusted remote service needs one command, use a dedicated webview and a narrow HTTPS origin. Account for redirects and navigation. Keep secrets out of injected scripts, URLs and events.
+
+For an app with a registered `status` command that returns only public information, generate the command permissions in `src-tauri/build.rs`. Preserve any existing build attributes and command registrations.
+
+```rust
+fn main() {
+    let manifest = tauri_build::AppManifest::new().commands(&["status"]);
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
+        .expect("failed to build Tauri application");
+}
+```
+
+In `src-tauri/capabilities/remote-status.json`, set `local` to `false` because it defaults to `true`. Replace the example origin and webview label with the exact trusted values.
+
+```json
+{
+  "identifier": "remote-status",
+  "webviews": ["service-status"],
+  "local": false,
+  "remote": { "urls": ["https://status.example.com"] },
+  "permissions": ["allow-status"]
+}
+```
+
+Validate against the project's generated schemas after dependency changes. Test an allowed call and verify rejection for a different origin, an unrelated webview, an ungranted command and an out-of-scope file as applicable.
 
 ## State, events, and channels
 

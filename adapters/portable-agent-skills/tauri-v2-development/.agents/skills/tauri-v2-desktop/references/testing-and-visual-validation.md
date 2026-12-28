@@ -2,15 +2,13 @@
 
 Use this reference for native behavior, platform conditionals, packaging, updater behavior, windows, menus, tray icons, sidecars, deep links, or visible UI.
 
-## Establish the supported matrix
+## Choose coverage for the task
 
-Inspect the project rather than inventing support:
+Read the project's workflows, Tauri configuration, Rust targets, bundle settings and support policy. Keep the project's required checks. Record the actual host and target. `rustc -vV` reports the Rust host and `--target` selects the build target.
 
-- Read the release workflow, Tauri configuration, Rust targets, bundle settings, and documented support policy.
-- Record each shipped operating system, architecture, installer/package, minimum OS, Linux runtime baseline, and relevant webview.
-- Record the runner's actual host and target. `rustc -vV` reports the Rust host; the build `--target` is the target.
-- Select the smallest matrix that covers the affected behavior. Security, updater, plugin, platform-conditional, native-window, packaging, and visual changes normally require every affected shipped OS/architecture.
-- A successful cross-build proves compilation and perhaps packaging only. It does not prove that the binary, webview, plugin, sidecar, installer, or updater works on the target architecture.
+**Routine changes.** Start with focused local tests and the project's CI builds. Use a representative native smoke test for changed runtime or UI behavior. Add a target when it exercises a distinct risk, such as Linux iframe permissions, Windows installer upgrades or an ARM-only sidecar. For a change to shared presentation logic, one local interaction check may suffice. If a needed target is unavailable, name the specific behavior still in doubt and the check that would resolve it.
+
+**Release acceptance.** Cover all shipped OS, architecture and package combinations, including minimum OS, Linux runtime baseline and relevant webview requirements. Verify the actual release artifacts using the installation and upgrade checks below. A cross-build establishes compilation and sometimes packaging. It cannot establish target runtime behavior.
 
 Common desktop targets are starting points, not a promise to support them:
 
@@ -19,8 +17,6 @@ Common desktop targets are starting points, not a promise to support them:
 | Windows | `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc`; `i686-pc-windows-msvc` only if shipped | Test WebView2, filesystem paths, native plugins, sidecars, MSI/NSIS, signing, protocol activation, and updater behavior on the target architecture. |
 | macOS | `aarch64-apple-darwin`, `x86_64-apple-darwin`, or Tauri CLI `universal-apple-darwin` | The universal value is a Tauri CLI pseudo-target combining the two real Rust targets. Verify both slices and exercise both CPU families. Label Rosetta as emulated coverage, not native Intel coverage. |
 | Linux | Usually `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu`; `armv7-unknown-linux-gnueabihf` only if declared | Test the package on its architecture and oldest supported glibc/WebKitGTK baseline. ARM AppImages require an ARM machine or explicitly labeled emulation. Put specialized ARMv7 native/QEMU coverage in scheduled/release jobs unless the change directly affects it. |
-
-Select architectures from the declared shipping targets and risks affected by the change.
 
 ## Test in layers
 
@@ -40,7 +36,7 @@ Use `@tauri-apps/api/mocks` for frontend IPC logic when appropriate and call `cl
 
 ### 2. Native application tests
 
-Build and launch the actual Tauri binary on each affected shipping OS. Exercise real IPC, capabilities, filesystem paths, windows, menus, tray, dialogs, deep links, notifications, plugins, sidecars, and lifecycle behavior relevant to the change.
+Build and launch the actual Tauri binary on the selected targets. Exercise real IPC, capabilities, filesystem paths, windows, menus, tray, dialogs, deep links, notifications, plugins, sidecars, and lifecycle behavior relevant to the change.
 
 Prefer WebdriverIO with `@wdio/tauri-service` for new automated end-to-end suites. Its embedded provider supports Windows, Linux, and macOS. Direct use of `tauri-driver` supports Windows and Linux only because macOS has no native WKWebView driver.
 
@@ -52,9 +48,9 @@ The embedded provider uses test-support Tauri plugins and setup hooks. Compile/i
 
 Browser mode with mocked `invoke()` is useful renderer-only coverage, not a native Tauri end-to-end test.
 
-### 3. Architecture and artifact smoke tests
+### 3. Release artifact checks
 
-Every marketed OS/architecture pair must eventually be installed and launched on its native architecture. A virtual machine using the same CPU instruction set is virtualized runtime evidence; CPU emulation is emulated evidence and never counts as native coverage. If only emulation is available, report its result and keep native-target coverage explicitly unverified unless the release policy knowingly accepts that residual risk. Test the packaged artifact. Checks against `tauri dev` or an unpackaged executable are supporting evidence.
+For release acceptance, install and launch each package on its target OS and CPU architecture. Label same-architecture VM runs as virtualized and CPU emulation as emulated. If only emulation is available, report the native coverage gap and any explicit risk acceptance under the project's release policy. Checks against `tauri dev` or an unpackaged executable are supporting evidence.
 
 For each shipped artifact:
 
@@ -74,13 +70,9 @@ Native specifics:
 
 Updater tests must use a signed HTTPS staging fixture or a local endpoint enabled only by explicit test configuration, never the production release channel. Tauri requires TLS in production; do not commit or ship `dangerousInsecureTransportProtocol: true` merely to support a loopback fixture. Include no-update, valid previous-to-candidate, relaunch, target/architecture selection, malformed response, unavailable artifact, invalid signature, and endpoint fallback cases. Assert that malformed, unavailable, or wrong-signature candidates do not install. Never expose signing or updater private keys to untrusted pull-request jobs.
 
-## CI cadence optimized for risk
+## Schedule CI for the selected coverage
 
-- **Every pull request:** one fast logic job. For a low-risk frontend-only change, use one representative native smoke (or an already-cheap primary matrix). Add every affected primary OS and architecture when native APIs, platform UI, rendering, security, or platform conditionals change.
-- **Merge branch:** run the primary native matrix for the operating systems the product ships, even when individual low-risk pull requests use a reduced smoke set.
-- **Nightly or scheduled:** declared secondary architectures, long native end-to-end suites, compatibility OS/webview variants, accessibility, and broader visual checks.
-- **Release candidate/tag:** every shipped OS × architecture artifact; installer, signature, updater, clean-install, upgrade, relaunch, and uninstall paths. Use protected signing jobs and `fail-fast: false` so all cells report.
-- **Packaging/updater/sidecar/security/platform changes:** promote every affected cell to the current change's required gate rather than waiting for the normal cadence.
+Run fast checks and selected builds on pull requests. Use merge or scheduled jobs for broader native, compatibility, accessibility and visual checks. Bring a scheduled check forward when it covers a risk unique to the current change. For release candidates, use protected signing jobs and `fail-fast: false` so the complete artifact matrix reports.
 
 Use native runners where practical. Emulation is useful but must be labeled. Key caches by OS, architecture/target, toolchain, and lockfiles; do not mix incompatible Rust `target/` directories. Pin Linux release builders to the oldest supported baseline rather than a moving `latest` image.
 
@@ -88,7 +80,7 @@ Use native runners where practical. Emulation is useful but must be labeled. Key
 
 Before asking for, capturing, or reviewing screenshots, verify that the active agent and its available tools can receive and inspect image pixels.
 
-- **Image inspection available:** capture from the actual Tauri app on each affected native target and inspect the original or high-detail image.
+- **Image inspection available:** capture from the actual Tauri app on each selected native target and inspect the original or high-detail image.
 - **Capture available but image inspection unavailable:** retain screenshots as artifacts and use DOM snapshots, accessibility trees, geometry/layout metrics, console logs, and automated assertions for the current pass. Delegate visual inspection to an image-capable agent/person when available.
 - **No inspection route:** report visual inspection as unverified.
 
@@ -96,10 +88,10 @@ Do not ask the user to send screenshots unless the current agent can inspect the
 
 ## Visual matrix and evidence
 
-Select combinations that cover the affected targets and risks:
+Choose combinations within the selected targets that can expose the visual issue.
 
 - WebView2 on Windows, WKWebView on macOS, and WebKitGTK on Linux;
-- every distributed architecture where rendering or native assets can differ;
+- architectures where rendering or native assets can differ;
 - Windows 100% and a supported fractional scale; macOS Retina/non-Retina when relevant; supported Linux HiDPI/fractional scale;
 - light, dark, and supported high/increased-contrast modes;
 - default and longest translations, plus RTL when supported;
@@ -116,7 +108,7 @@ Screenshots capture visible appearance at a moment in time. Pair them with input
 
 ## Completion evidence
 
-Report:
+Report evidence relevant to the task. For routine changes, limit coverage gaps to unmet project requirements and risks in the changed behavior. For release acceptance, account for the full shipping matrix.
 
 - host OS/architecture and every build/test target;
 - commands or suites and results;

@@ -176,6 +176,10 @@ Start a new session and describe your task. To select a skill explicitly with sk
 
 </details>
 
+## Agent Plugins
+
+For clients that discover skills from an [Agent Plugins](https://agent-plugins.org/specification) package, use the [Tauri v2 Desktop bundle](adapters/codex/tauri-v2-development/) as the plugin root. It includes `plugin.json`, `skills/`, and the Codex compatibility manifest. Follow the host-specific instructions above for marketplace installation.
+
 ## Standalone skills
 
 Each [skill](skills/) includes its instructions, license, and supporting files. Installing a skill alone skips the plugin's subagents and MCP configuration. For EAO's specialist roles, see [role configuration](#install-eao-role-configuration).

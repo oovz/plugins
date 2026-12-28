@@ -117,13 +117,26 @@ export function claudePluginManifest(plugin, repository = plugin.marketplace?.re
 }
 
 function renderCodex(plugin) {
+  const manifest = codexPluginManifest(plugin);
   const artifacts = [
     {
       path: ".codex-plugin/plugin.json",
-      content: json(codexPluginManifest(plugin))
+      content: json(manifest)
     },
     ...skills(plugin)
   ];
+  // Skill-only bundles can share the same files with Agent Plugins clients.
+  // The compatibility manifest supplies the Codex presentation overlay.
+  if (plugin.skills.length && !plugin.agents.length && !plugin.commands.length && !plugin.hostFiles.length) {
+    const { name, version, description, author, homepage, repository, license, keywords } = manifest;
+    artifacts.push({
+      path: "plugin.json",
+      content: json({
+        $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+        name, version, description, author, homepage, repository, license, keywords
+      })
+    });
+  }
   if (plugin.icons.codex) artifacts.push(plugin.icons.codex);
   for (const agent of plugin.agents) {
     const flatId = flatAgentId(plugin.manifest.id, agent.id);

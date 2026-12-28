@@ -37,7 +37,7 @@
       "name": "tauri-v2-development",
       "source": "./adapters/oh-my-pi/tauri-v2-development",
       "description": "Guidance for building, securing, testing, upgrading, and shipping Tauri v2 desktop applications on Windows, macOS, and Linux.",
-      "version": "2.1.1",
+      "version": "2.1.2",
       "author": {
         "name": "Otto",
         "url": "https://github.com/oovz/plugins"
