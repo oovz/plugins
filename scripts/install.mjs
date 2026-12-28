@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto";
-import { lstat, readFile, rmdir } from "node:fs/promises";
+import { lstat, readFile, realpath, rmdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
@@ -71,6 +71,27 @@ function homeDirectory(env) {
   return path.resolve(home);
 }
 
+function openCodeUserRoot(env, home) {
+  return path.resolve(env.OPENCODE_CONFIG_DIR || path.join(env.XDG_CONFIG_HOME || path.join(home, ".config"), "opencode"));
+}
+
+async function resolveOpenCodeUserEnv(env) {
+  const home = homeDirectory(env);
+  const config = openCodeUserRoot(env, home);
+  if (!(await pathInfo(config))?.isSymbolicLink()) return env;
+
+  // Pin only the final config directory link. Use the target for both ownership
+  // and writes, keeping the usual checks on ancestors and managed descendants.
+  if (isManagedContained(home, config)) {
+    await assertManagedSafePath(home, path.dirname(config), home);
+    const [realHome, target] = await Promise.all([realpath(home), realpath(config)]);
+    if (isManagedContained(realHome, target)) {
+      return { ...env, OPENCODE_CONFIG_DIR: path.join(home, path.relative(realHome, target)) };
+    }
+  }
+  throw new Error(`OpenCode config link and target must both be inside your home directory: ${config}. Set OPENCODE_CONFIG_DIR to the trusted real directory for install, update and uninstall.`);
+}
+
 function identity(args) {
   return { plugin: args.plugin, host: args.host, scope: args.scope, mode: args.mode ?? null };
 }
@@ -106,7 +127,7 @@ function resolveOwnershipContext(args, env = process.env, cwd = process.cwd()) {
     trustedRoots.add(args.scope === "project" ? path.join(project, ".codex", "agents") : path.join(path.resolve(env.CODEX_HOME || path.join(home, ".codex")), "agents"));
     if (args.mode === "standalone") trustedRoots.add(args.scope === "project" ? path.join(project, ".agents", "skills") : path.join(home, ".agents", "skills"));
   } else if (args.host === "opencode") {
-    trustedRoots.add(args.scope === "project" ? path.join(project, ".opencode") : path.resolve(env.OPENCODE_CONFIG_DIR || (env.XDG_CONFIG_HOME ? path.join(env.XDG_CONFIG_HOME, "opencode") : path.join(home, ".config", "opencode"))));
+    trustedRoots.add(args.scope === "project" ? path.join(project, ".opencode") : openCodeUserRoot(env, home));
   } else if (args.host === "cursor") {
     trustedRoots.add(args.scope === "project" ? path.join(project, ".cursor") : path.join(home, ".cursor"));
   } else if (args.host === "antigravity") {
@@ -201,10 +222,8 @@ export function resolveInstallPlan(plugin, args, env = process.env, cwd = proces
       notices.push("Codex companion mode installs agent TOMLs only; native plugin host files must already be installed by the Codex plugin marketplace.");
     }
   } else if (args.host === "opencode") {
-    const configRoot = args.scope === "project"
-      ? project
-      : path.resolve(env.OPENCODE_CONFIG_DIR || (env.XDG_CONFIG_HOME ? path.join(env.XDG_CONFIG_HOME, "opencode") : path.join(home, ".config", "opencode")));
-    files.push(...mapArtifacts(rendered.artifacts, (relative) => relative.startsWith(".opencode/"), (relative) => args.scope === "project" ? path.join(project, relative) : path.join(configRoot, relative.slice(".opencode/".length))));
+    const configRoot = args.scope === "project" ? path.join(project, ".opencode") : openCodeUserRoot(env, home);
+    files.push(...mapArtifacts(rendered.artifacts, (relative) => relative.startsWith(".opencode/"), (relative) => path.join(configRoot, relative.slice(".opencode/".length))));
   } else if (args.host === "cursor") {
     if (rendered.artifacts.some((artifact) => artifact.path.startsWith("commands/"))) {
       throw new Error(`Grok Build (Agents Window) / Cursor direct installation cannot install commands for "${plugin.manifest.displayName}". Install the complete native plugin through its marketplace.`);
@@ -322,7 +341,9 @@ async function preflight(args, plan, record) {
     const root = trustedRootFor(destination, plan.trustedRoots);
     await assertNoSymlinkPath(destination, root, planAnchor(plan, root));
     const actual = await fileHash(destination);
-    if (actual !== null && actual !== entry.sha256) throw new Error(`owned file was modified; refusing to overwrite or remove: ${destination}`);
+    if (actual !== null && actual !== entry.sha256) {
+      throw new Error(`Owned file was modified: ${destination}. Move it outside the managed directory to keep your edits, then rerun ${args.operation} with the same options.`);
+    }
   }
 
   const writes = args.operation === "uninstall" ? [] : plan.files;
@@ -412,11 +433,12 @@ async function pruneEmptyOwnedDirectories(plan, removals) {
 
 export async function runInstaller(argv, options = {}) {
   const root = path.resolve(options.root ?? ROOT);
-  const env = options.env ?? process.env;
+  const inputEnv = options.env ?? process.env;
   const cwd = path.resolve(options.cwd ?? process.cwd());
   const stdout = options.stdout ?? process.stdout;
   const args = parseArgs([...argv]);
   if (args.help) { stdout.write(`${USAGE}\n`); return; }
+  const env = args.host === "opencode" && args.scope === "user" ? await resolveOpenCodeUserEnv(inputEnv) : inputEnv;
   let plan;
   if (args.operation === "uninstall") {
     const context = resolveOwnershipContext(args, env, cwd);

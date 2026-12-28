@@ -135,7 +135,7 @@ Complete [local setup](#local-setup), then install into your project and restart
 node scripts/install.mjs install --plugin PLUGIN_ID --host opencode --scope project --project /absolute/path/to/project
 ```
 
-For a user-wide installation, use `--scope user` and omit `--project`.
+For a user-wide installation, use `--scope user` and omit `--project`. The installer accepts a link at the OpenCode configuration root when both the link and target are inside your home directory. Otherwise, set `OPENCODE_CONFIG_DIR` to the trusted real directory and use it consistently for installation, updates and removal.
 
 </details>
 

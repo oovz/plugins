@@ -46,7 +46,11 @@ node scripts/install.mjs uninstall --plugin tauri-v2-desktop --host opencode --s
 node scripts/install.mjs install --plugin tauri-v2-development --host opencode --scope project --project /absolute/path/to/project
 ```
 
-Append `--dry-run` to preview each step. An update lists both the files it would write and the old paths it would remove. If a managed file has changed, stop and save your edits before restoring the installed version and retrying. Keep the ownership record intact. The installer refuses to overwrite modified managed files even with `--force`.
+Append `--dry-run` to preview each step. An update lists both the files it would write and the old paths it would remove.
+
+If the installer reports a modified file, move it to a backup location outside the managed directory. Keep the ownership record intact and rerun the same command. An update recreates missing files that the plugin still ships. You can then compare the new files with your backup. Even `--force` leaves modified managed files untouched.
+
+For an OpenCode user installation, a symlink or junction at the configuration root works when the link and its target are both inside your home directory. The installer records the target path. If either path is outside your home directory, set `OPENCODE_CONFIG_DIR` to the trusted real directory for every installer command. Keep project configuration directories and managed subdirectories free of links.
 
 ## Saved prompts and project instructions
 

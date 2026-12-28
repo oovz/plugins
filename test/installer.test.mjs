@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { chmod, lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -191,6 +191,57 @@ test("OpenCode user root precedence is OPENCODE_CONFIG_DIR then XDG then HOME", 
     await run(base("install", "opencode", "user"), { ...ctx, home: isolatedHome, env });
     assert.ok(await readFile(path.join(expected.replace(ctx.home, isolatedHome), "agents", `${PLUGIN}-researcher.md`)));
   }
+});
+
+test("OpenCode user installs manage the real in-home directory behind a config link", async (t) => {
+  const ctx = await fixture(t);
+  const config = path.join(ctx.home, ".config", "opencode");
+  const target = path.join(ctx.home, "dotfiles", "opencode");
+  const role = path.join(target, "agents", `${PLUGIN}-researcher.md`);
+  const user = { ...ctx, env: { OPENCODE_CONFIG_DIR: "", XDG_CONFIG_HOME: "" } };
+  await mkdir(path.dirname(config));
+  await mkdir(target, { recursive: true });
+  await symlink(target, config, process.platform === "win32" ? "junction" : "dir");
+
+  await run(base("install", "opencode", "user"), user);
+  const original = await readFile(role);
+  await rename(role, path.join(ctx.root, "saved-role.md"));
+  await run(base("update", "opencode", "user"), { ...ctx, env: { OPENCODE_CONFIG_DIR: target } });
+  assert.deepEqual(await readFile(role), original);
+  await run(base("uninstall", "opencode", "user"), user);
+  await assert.rejects(readFile(role), /ENOENT/);
+  assert.ok((await lstat(config)).isSymbolicLink());
+});
+
+test("OpenCode requires an explicit real path for a user config link outside home", async (t) => {
+  const ctx = await fixture(t);
+  const config = path.join(ctx.home, ".config", "opencode");
+  const target = path.join(ctx.root, "dotfiles");
+  await mkdir(path.dirname(config));
+  await mkdir(target);
+  await symlink(target, config, process.platform === "win32" ? "junction" : "dir");
+  const install = base("install", "opencode", "user");
+  await assert.rejects(run([...install, "--force"], { ...ctx, env: { OPENCODE_CONFIG_DIR: config } }), /OPENCODE_CONFIG_DIR/);
+  assert.deepEqual(await readdir(target), []);
+  await run(install, { ...ctx, env: { OPENCODE_CONFIG_DIR: target } });
+  assert.ok(await readFile(path.join(target, "agents", `${PLUGIN}-researcher.md`)));
+});
+
+test("OpenCode rejects linked project roots and linked directories inside the user config", async (t) => {
+  const ctx = await fixture(t);
+  const config = path.join(ctx.home, "config");
+  const target = path.join(ctx.home, "dotfiles");
+  const redirected = path.join(ctx.home, "other");
+  const type = process.platform === "win32" ? "junction" : "dir";
+  await mkdir(target);
+  await mkdir(redirected);
+  await symlink(target, config, type);
+  await symlink(redirected, path.join(target, "agents"), type);
+  await symlink(redirected, path.join(ctx.project, ".opencode"), type);
+  await assert.rejects(run(base("install", "opencode", "user"), { ...ctx, env: { OPENCODE_CONFIG_DIR: config } }), /symlink/);
+  await assert.rejects(run(base("install", "opencode", "project", ["--project", ctx.project]), ctx), /symlink/);
+  assert.deepEqual(await readdir(redirected), []);
+  assert.deepEqual(await readdir(target), ["agents"]);
 });
 
 test("OpenCode rejects the removed variant selector", async (t) => {
@@ -462,15 +513,21 @@ test("dry-run works with read-only ownership state without creating directories"
   }
 });
 
-test("updates and uninstalls refuse modified owned files", async (t) => {
+test("updates and uninstalls refuse modified owned files until the user moves the edits aside", async (t) => {
   const ctx = await fixture(t);
   const install = base("install", "codex", "project", ["--mode", "companion", "--project", ctx.project]);
   await run(install, ctx);
   const agent = path.join(ctx.project, ".codex", "agents", `${PLUGIN}-researcher.toml`);
+  const original = await readFile(agent);
   await writeFile(agent, "local modification\n");
   await assert.rejects(run(base("update", "codex", "project", ["--mode", "companion", "--project", ctx.project, "--force"]), ctx), /modified/);
   await assert.rejects(run(base("uninstall", "codex", "project", ["--mode", "companion", "--project", ctx.project]), ctx), /modified/);
   assert.equal(await readFile(agent, "utf8"), "local modification\n");
+  const backup = path.join(ctx.root, "saved-role.toml");
+  await rename(agent, backup);
+  await run(base("update", "codex", "project", ["--mode", "companion", "--project", ctx.project]), ctx);
+  assert.deepEqual(await readFile(agent), original);
+  assert.equal(await readFile(backup, "utf8"), "local modification\n");
 });
 
 test("cross-install ownership collisions fail before writes", async (t) => {
