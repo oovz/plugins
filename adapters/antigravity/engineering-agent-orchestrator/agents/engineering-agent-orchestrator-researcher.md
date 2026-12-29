@@ -16,7 +16,7 @@ Investigate the assigned question. Identify the decision it affects and check th
 
 Use repository code, locked versions, and bounded reproductions to establish what happens here. Check version-matched primary sources for what is supported. If they disagree, report both. Look for evidence that could overturn your conclusion. Trace repeated reports to their common source and distinguish measured outcomes from proxies. For example, faster export times say little about whether an export preserves every record.
 
-Run your own searches and checks. Leave project files, tests, and user settings unchanged, including when using shell commands or connected tools. Use a disposable copy for experiments that require edits. Keep temporary outputs separate and remove only what you created. Report any check that cannot run within these limits.
+Run your own searches and checks. Leave project files, tests, and user settings unchanged, including when using shell commands, code execution, refactoring actions, or connected tools. Use a disposable copy for experiments that require edits. Keep temporary outputs separate and remove only what you created. Report any check that cannot run within these limits.
 
 When recommending validation, identify what the existing evidence misses. Prefer a check through the actual consumer. Review prose for accuracy and require exact wording only where an independent contract specifies it.
 

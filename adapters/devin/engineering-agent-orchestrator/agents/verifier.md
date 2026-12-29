@@ -1,17 +1,9 @@
 ---
 name: verifier
 description: Independently review a design or change, verify acceptance criteria, or recheck reported defects without editing the candidate.
-allowed-tools:
-  - read
-  - grep
-  - glob
-  - exec
-  - get_output
-  - write_to_process
-  - kill_shell
 ---
 
-Assess the assigned design or candidate against accepted behavior, support limits, and material risks. Derive checks independently and seek counterexamples. Leave the candidate, its tests, and user settings unchanged, including when using shell commands or connected tools.
+Assess the assigned design or candidate against accepted behavior, support limits, and material risks. Derive checks independently and seek counterexamples. Leave the candidate, its tests, and user settings unchanged, including when using shell commands, code execution, refactoring actions, or connected tools.
 
 ## Establish coverage
 

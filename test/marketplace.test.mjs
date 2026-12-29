@@ -339,6 +339,28 @@ test("Devin bundles reject agents whose declared permissions or delegation the a
   await assert.rejects(lstat(path.join(root, "dist")), /ENOENT/);
 });
 
+test("Devin restricts tools only for read-only roles that need no shell or external access", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "oovz-devin-tools-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const roles = [
+    { id: "inspect", shell: false, external: false },
+    { id: "verify", shell: true, external: false },
+    { id: "research", shell: true, external: true },
+  ];
+  await createFixtureMarketplace(root, roles.map(({ id, shell, external }) => ({
+    id, version: "1.0.0",
+    options: { shell, external, workspace: "read-only", permissionPolicy: "scoped", hosts: { devin: { enabled: true } } }
+  })));
+  const { plugins } = await validateRepository(root);
+  assert.equal(plugins.length, roles.length);
+  for (const plugin of plugins) {
+    const role = renderHost(plugin, "devin").artifacts.find((artifact) => artifact.path.startsWith("agents/"));
+    const { frontmatter } = parseFrontmatter(role.content.toString("utf8"), role.path);
+    // Devin drops MCP and background-output tools from any role with a list, even when the list names them.
+    assert.deepEqual(frontmatter["allowed-tools"], plugin.manifest.id === "inspect" ? ["read", "grep", "glob"] : undefined, plugin.manifest.id);
+  }
+});
+
 test("Devin, Antigravity and Codex resolve their own packaged icons from the plugin root", async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), "oovz-host-icons-"));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -780,6 +802,31 @@ test("Grok Build reserves readonly mode for scoped inspection roles without shel
     const { frontmatter } = parseFrontmatter(role.content.toString("utf8"), role.path);
     // readonly blocks both file edits and state-changing commands.
     assert.equal(frontmatter.readonly === true, plugin.manifest.id === "inspect", plugin.manifest.id);
+  }
+});
+
+test("Oh My Pi gives code evaluation and language servers only to scoped roles with shell access", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "oovz-omp-scoped-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const roles = [
+    { id: "verify", shell: true, permissionPolicy: "scoped" },
+    { id: "inspect", shell: false, permissionPolicy: "scoped" },
+    { id: "narrow", shell: true, permissionPolicy: "explicit" },
+  ];
+  await createFixtureMarketplace(root, roles.map(({ id, shell, permissionPolicy }) => ({
+    id, version: "1.0.0",
+    options: { shell, workspace: "read-only", permissionPolicy, hosts: { "oh-my-pi": { enabled: true } } }
+  })));
+  const { plugins } = await validateRepository(root);
+  assert.equal(plugins.length, roles.length);
+  for (const plugin of plugins) {
+    const role = renderHost(plugin, "oh-my-pi").artifacts.find((artifact) => artifact.path.startsWith("agents/"));
+    const { frontmatter } = parseFrontmatter(role.content.toString("utf8"), role.path);
+    // Both tools can change files, so a role without shell access must not gain them.
+    for (const tool of ["eval", "lsp"]) assert.equal(frontmatter.tools.includes(tool), plugin.manifest.id === "verify", `${plugin.manifest.id}: ${tool}`);
+    // Without `spawns` or `task`, OMP also refuses agents started from evaluated code.
+    assert.equal(frontmatter.spawns, undefined);
+    for (const tool of ["edit", "write", "task"]) assert.equal(frontmatter.tools.includes(tool), false, `${plugin.manifest.id}: ${tool}`);
   }
 });
 

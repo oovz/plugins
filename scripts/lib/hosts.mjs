@@ -220,6 +220,9 @@ function renderOhMyPi(plugin) {
     if (usesExplicitPermissions(agent) || (agent.permissionPolicy === "scoped" && agent.workspace === "read-only")) {
       const toolNames = ["read", "grep", "glob"];
       if (agent.shell) toolNames.push("bash");
+      // Oh My Pi's browser helper runs inside `eval`. While the main agent has that helper, OMP drops
+      // recognized browser MCP servers, so a role without `eval` can lose both routes to a browser.
+      if (agent.shell && agent.permissionPolicy === "scoped") toolNames.push("eval", "lsp");
       if (agent.workspace === "workspace-write") toolNames.push("edit", "write");
       // Oh My Pi fetches URLs through `read`; it has no `web_fetch` tool.
       if (agent.external) toolNames.push("web_search");
@@ -337,11 +340,10 @@ function renderDevin(plugin) {
     assert(!usesExplicitPermissions(agent), `${id} cannot enable Devin for explicit-permission agent ${agent.id}. Use inherit or scoped.`);
     assert(!agent.delegates, `${id} cannot enable Devin for recursively delegating agent ${agent.id}`);
     const frontmatter = { name: agent.id, description: agent.description };
-    // An allowlist would also remove the user's search and MCP tools from research roles.
-    if (agent.permissionPolicy === "scoped" && agent.workspace === "read-only" && !agent.external) {
-      const tools = ["read", "grep", "glob"];
-      if (agent.shell) tools.push("exec", "get_output", "write_to_process", "kill_shell");
-      frontmatter["allowed-tools"] = tools;
+    // Devin removes MCP, web and background-output tools from any role with `allowed-tools`, even when
+    // the list names them. Roles that run checks or use external sources need those, so they inherit.
+    if (agent.permissionPolicy === "scoped" && agent.workspace === "read-only" && !agent.external && !agent.shell) {
+      frontmatter["allowed-tools"] = ["read", "grep", "glob"];
     }
     artifacts.push({
       path: `agents/${agent.id}.md`,

@@ -127,10 +127,9 @@ function validateRenderedAgent(plugin, agent, target, artifacts) {
       assert(frontmatter[key] === undefined, `Devin agent ${agent.id} must omit ${key}`);
     }
     const tools = frontmatter["allowed-tools"];
-    if (scoped && readOnly && !agent.external) {
+    if (scoped && readOnly && !agent.external && !agent.shell) {
       assert(Array.isArray(tools) && tools.includes("read"), `Devin agent ${agent.id} must allow reading`);
-      assert(tools.includes("exec") === agent.shell, `Devin agent ${agent.id} has incorrect shell access`);
-      for (const tool of ["write", "edit", "apply_patch", "notebook_edit"]) assert(!tools.includes(tool), `Devin read-only agent ${agent.id} exposes ${tool}`);
+      for (const tool of ["exec", "write", "edit", "apply_patch", "notebook_edit"]) assert(!tools.includes(tool), `Devin read-only agent ${agent.id} exposes ${tool}`);
     } else assert(tools === undefined, `Devin agent ${agent.id} must inherit tools`);
   } else if (target.id === "oh-my-pi") {
     const parsed = parseMarkdownArtifact(artifacts.get(`agents/${flat}.md`), `Oh My Pi agent ${agent.id}`);
@@ -147,6 +146,10 @@ function validateRenderedAgent(plugin, agent, target, artifacts) {
     if (agent.workspace === "workspace-write") for (const tool of ["edit", "write"]) assert(fm.tools.includes(tool), `Oh My Pi writable agent ${agent.id} must expose ${tool}`);
     if (agent.shell) assert(fm.tools.includes("bash"), `Oh My Pi shell-capable agent ${agent.id} must expose bash`);
     else assert(!fm.tools.includes("bash"), `Oh My Pi shell-denied agent ${agent.id} exposes bash`);
+    for (const tool of ["eval", "lsp"]) {
+      const allowed = scoped && agent.shell;
+      assert(fm.tools.includes(tool) === allowed, `Oh My Pi agent ${agent.id} must ${allowed ? "expose" : "omit"} ${tool}`);
+    }
     if (agent.external) assert(fm.tools.includes("web_search"), `Oh My Pi external-capable agent ${agent.id} must expose web_search`);
     else assert(!fm.tools.includes("web_search"), `Oh My Pi external-denied agent ${agent.id} exposes web_search`);
     if (agent.delegates) assert(fm.tools.includes("task"), `Oh My Pi delegating agent ${agent.id} must expose task`);

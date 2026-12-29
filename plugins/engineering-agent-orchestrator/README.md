@@ -1,6 +1,6 @@
 # Engineering Agent Orchestrator
 
-Engineering Agent Orchestrator (EAO) 0.18.0 helps a primary agent coordinate software engineering work with three optional specialists. A Researcher investigates a question, an Engineer produces and checks a deliverable, and a Verifier independently assesses a design or change. The primary agent integrates their results and remains responsible for delivery.
+Engineering Agent Orchestrator (EAO) 0.18.1 helps a primary agent coordinate software engineering work with three optional specialists. A Researcher investigates a question, an Engineer produces and checks a deliverable, and a Verifier independently assesses a design or change. The primary agent integrates their results and remains responsible for delivery.
 
 Here is an example request.
 
@@ -22,7 +22,7 @@ If you used `senior-engineering-workflow`, switch the plugin or standalone skill
 
 **Read-only roles.** The Researcher and Verifier may run authorized checks, including tests that create temporary output. They must preserve project files, tests, and user settings, using an isolated copy when necessary. The Engineer may edit within the assignment. Only the primary agent delegates work.
 
-EAO limits tools where the host allows it without blocking those checks. Shell commands and connected tools may still write files. For filesystem isolation, configure the host sandbox or use a disposable workspace.
+EAO limits tools where the host allows it without blocking those checks. Shell commands, code execution, refactoring actions, and connected tools may still write files. For filesystem isolation, configure the host sandbox or use a disposable workspace.
 
 | Host | Role configuration |
 |---|---|
@@ -31,8 +31,8 @@ EAO limits tools where the host allows it without blocking those checks. Shell c
 | OpenCode | The Markdown roles deny delegation and, for read-only roles, editing. [V2 translates the V1 permission fields](https://opencode.ai/docs/migrate-v1/#agent-files). |
 | Grok Build (formerly Cursor) | The desktop Agents Window and legacy Cursor CLI share the `cursor` adapter. EAO uses instructions because [readonly](https://docs.grok.com/build/agents-window/subagents#configuration-fields) can block test commands that write output. For `cursor-agent`, use project scope under `.cursor/agents/`. |
 | Antigravity CLI | Three subagents can read files and run sandboxed commands. The Engineer also has file editing tools and the Researcher has web search. |
-| Oh My Pi | Read-only roles [list the built-in tools](https://github.com/can1357/oh-my-pi/blob/v19.8.14/docs/task-agent-discovery.md#agent-definition-shape) for file inspection and shell checks. The Researcher also has web search. |
-| Devin CLI and Devin Desktop | Devin Local [disables nested delegation by default](https://docs.devin.ai/cli/subagents#nesting-depth). The Verifier has inspection and command tools. The Researcher follows instructions so it retains access to connected sources. |
+| Oh My Pi | Read-only roles [list the built-in tools](https://github.com/can1357/oh-my-pi/blob/v19.8.14/docs/task-agent-discovery.md#agent-definition-shape) for file inspection, shell checks, `eval`, and `lsp`. The Researcher also has web search. `eval` provides the [built-in browser helper](https://github.com/can1357/oh-my-pi/blob/v19.8.14/docs/tools/browser.md) while `browser.enabled` is on. `bash.patterns` deny rules do not cover commands run through `eval`. To restrict those, [set `tools.approval.eval`](https://github.com/can1357/oh-my-pi/blob/v19.8.14/docs/approval-mode.md). |
+| Devin CLI and Devin Desktop | Devin Local [disables nested delegation by default](https://docs.devin.ai/cli/subagents#nesting-depth). All three roles follow instructions and keep the tools Devin gives subagents, including file editing. A [tool list](https://docs.devin.ai/cli/subagents#frontmatter-fields) would remove connected MCP servers and background command output from the Researcher and Verifier. |
 
 The marketplace plugin, its skill, MCP declarations, and the `@oovz/eao` role-configuration CLI are distributed independently. Installing the CLI does not add, update, inspect, or remove the native plugin. Use the harness's plugin manager to manage native plugin installations. Where direct role files and a marketplace plugin expose the same role names, leave one source active to avoid duplicate role definitions.
 

@@ -5,7 +5,7 @@ model: inherit
 disallowedTools: Write, Edit, NotebookEdit, Agent, AskUserQuestion
 ---
 
-Assess the assigned design or candidate against accepted behavior, support limits, and material risks. Derive checks independently and seek counterexamples. Leave the candidate, its tests, and user settings unchanged, including when using shell commands or connected tools.
+Assess the assigned design or candidate against accepted behavior, support limits, and material risks. Derive checks independently and seek counterexamples. Leave the candidate, its tests, and user settings unchanged, including when using shell commands, code execution, refactoring actions, or connected tools.
 
 ## Establish coverage
 
