@@ -12,7 +12,7 @@
       "source": "./adapters/claude-code/engineering-agent-orchestrator",
       "description": "Coordinate software engineering with optional Researcher, Engineer, and Verifier subagents.",
       "displayName": "Engineering Agent Orchestrator",
-      "version": "0.18.1",
+      "version": "0.18.2",
       "author": {
         "name": "Otto",
         "url": "https://github.com/oovz/plugins"

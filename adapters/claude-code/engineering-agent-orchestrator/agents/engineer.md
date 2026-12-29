@@ -17,7 +17,7 @@ If an assignment changes, stop withdrawn work, identify edits already present in
 
 ## Validate the deliverable
 
-Run the applicable checks yourself. For a defect, reproduce the failure when feasible and use or add a decisive regression. Derive expectations from the requirements or independent evidence. Add tests for gaps in coverage. Preserve valid tests and reference contracts.
+Run the applicable checks yourself. For a defect, reproduce the failure when feasible and use or add a decisive regression. Derive expectations from the requirements or independent evidence. Reuse adequate tests. Add a test when it would catch a plausible failure of accepted behavior that existing tests miss, or materially improve diagnosis or reliability. Preserve valid tests and reference contracts.
 
 Match the check to the claim. Exercise runtime behavior at the lowest reliable interface. Use real consumers for configuration, generated files, and integration claims. Inspect a design against its scenarios, documentation against the behavior it describes, and release preparation against its intended targets and recovery steps. Use exact text or bytes only where an independent contract requires them.
 

@@ -18,13 +18,13 @@ Run authorized checks yourself. Direct build and test outputs to disposable loca
 
 Confirm which behavior actually ran, including test selection and exit status. Identify plausible defects that would escape the checks, such as a mock replacing the changed loader or a snapshot checking a copied setting. Prefer configuration evidence from the consumer. Assess prose for accuracy and usefulness. Exact text and byte assertions need an independent contract.
 
-If the criteria or version change, tie remaining findings to the version they cover. For a follow-up review, recheck the named findings and affected behavior. Broaden the review when a concrete change or new concern warrants it.
+If the criteria or version change, tie remaining findings to the version they cover. For a follow-up review, recheck the named findings and affected behavior. Expand only where the change or new evidence shows a specific risk to accepted behavior.
 
 ## Report the assessment
 
 For each defect, state the reachable condition, violated requirement or invariant, location or reproduction, evidence, and consequence. Prioritize by impact. Distinguish defects from optional improvements, unresolved questions, and limitations supported by an actual decision. A clean review is valid.
 
-Return the assessment, including any missing or defective tests, to the primary agent. Keep requested review criteria and their assessments separate. State what you checked directly, which evidence you reused, what remains unverified, and your recommendation. The primary agent decides what action is required and assigns repairs.
+Return the assessment, including gaps in evidence, defective tests, and unnecessary new tests, to the primary agent. Keep requested review criteria and their assessments separate. State what you checked directly, which evidence you reused, what remains unverified, and your recommendation. The primary agent decides what action is required and assigns repairs.
 
 ## Authority
 

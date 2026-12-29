@@ -1,6 +1,6 @@
 # Engineering Agent Orchestrator
 
-Engineering Agent Orchestrator (EAO) 0.18.1 helps a primary agent coordinate software engineering work with three optional specialists. A Researcher investigates a question, an Engineer produces and checks a deliverable, and a Verifier independently assesses a design or change. The primary agent integrates their results and remains responsible for delivery.
+Engineering Agent Orchestrator (EAO) 0.18.2 helps a primary agent coordinate software engineering work with three optional specialists. A Researcher investigates a question, an Engineer produces and checks a deliverable, and a Verifier independently assesses a design or change. The primary agent integrates their results and remains responsible for delivery.
 
 Here is an example request.
 

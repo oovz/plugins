@@ -1,6 +1,6 @@
 {
   "name": "engineering-agent-orchestrator",
-  "version": "0.18.1",
+  "version": "0.18.2",
   "description": "Coordinate software engineering with optional Researcher, Engineer, and Verifier subagents.",
   "author": {
     "name": "Otto",

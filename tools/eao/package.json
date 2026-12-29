@@ -1,6 +1,6 @@
 {
   "name": "@oovz/eao",
-  "version": "0.18.1",
+  "version": "0.18.2",
   "description": "Install Engineering Agent Orchestrator role configuration across supported coding harnesses.",
   "type": "module",
   "bin": {
