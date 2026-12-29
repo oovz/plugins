@@ -14,7 +14,7 @@
       "name": "engineering-agent-orchestrator",
       "source": "./adapters/oh-my-pi/engineering-agent-orchestrator",
       "description": "Coordinate software engineering with optional Researcher, Engineer, and Verifier subagents.",
-      "version": "0.18.2",
+      "version": "0.18.3",
       "author": {
         "name": "Otto",
         "url": "https://github.com/oovz/plugins"

@@ -2,7 +2,7 @@
   "$schema": "../../schemas/plugin-manifest.schema.json",
   "schemaVersion": 2,
   "id": "engineering-agent-orchestrator",
-  "version": "0.18.2",
+  "version": "0.18.3",
   "displayName": "Engineering Agent Orchestrator",
   "description": "Coordinate software engineering with optional Researcher, Engineer, and Verifier subagents.",
   "shortDescription": "Coordinate coding subagents",

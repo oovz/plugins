@@ -23,7 +23,7 @@ Work directly when a handoff would add little. Delegate when isolating a substan
 
 ## Dispatch ready assignments
 
-Before delegating, read [delegation and handoffs](references/delegation-and-state.md). Give each owner the outcome, relevant decisions, authority, and checks. Keep the deliverable and its immediate validation with the same owner.
+Read [delegation and handoffs](references/delegation-and-state.md) before the first assignment. Reuse it for later assignments while it remains in context. Give each owner the outcome, relevant decisions, authority, and checks. Keep the deliverable and its immediate validation with the same owner.
 
 Dispatch independent work in parallel, using multiple instances of a role as needed. Settle interfaces before starting work that depends on them. Give concurrent writers separate files or isolated workspaces. Start newly unblocked assignments as capacity opens. For example, if ticket F depends only on A, start F once A's required result is available, even while B through E are still running.
 
@@ -33,7 +33,7 @@ When a prerequisite or requirement changes, alert affected owners and continue u
 
 Give each shared check one owner. Reuse results that cover the integrated candidate and run remaining required checks. Confirm what actually ran. A successful command that collected zero relevant tests provides no evidence for the behavior.
 
-Use [verification](references/verification.md) for change reviews, independent acceptance, or failures of unclear cause. Obtain independent verification when requested, when acceptance is materially uncertain, or when a change carries consequential security, data-loss, or migration risk. Disclose any required independence the host cannot provide.
+Use [verification](references/verification.md) for change reviews, independent acceptance, or failures of unclear cause. Obtain independent verification when requested, when the project requires it or an accepted plan schedules it, or when a change carries consequential security, data-loss, or migration risk. Disclose any required independence the host cannot provide.
 
 For changes, inspect the entire intended result, including new files and shared boundaries. Finish when the requested outcome and required checks have evidence and material issues are resolved or explicitly accepted by the decision owner. Report what changed or was learned, the decisive checks, and any remaining gaps.
 

@@ -26,7 +26,7 @@ Use these optional defaults in your project's agent instructions. Adapt them to 
 ## Verification and delivery
 
 - Test observable behavior through stable interfaces. Reproduce defects when feasible. Derive expectations from independent requirements and use actual consumers for integration claims. Review prose directly. Reserve exact assertions for independently established contracts.
-- Reuse evidence that still applies. Confirm the intended checks actually ran. Repeat or broaden them for required gates, changed inputs, or a concrete unanswered question.
+- Reuse evidence that still applies. Confirm the intended checks actually ran. Repeat or broaden checks only when a gate requires it, relevant inputs change, or a check fails.
 - Review the complete intended change, including new files. Judge findings by the violated requirement, reachable condition, and consequence. Separate defects from agreed limitations and optional improvements.
 - Finish when the requested result and required checks, including any independent review, have evidence and material issues are resolved or explicitly accepted by the decision owner. Report decisive results, their source, and remaining gaps.
 ```

@@ -1,6 +1,6 @@
 schema_version: "3.0.0"
 contract_id: engineering-agent-orchestrator
-contract_version: "3.5.0"
+contract_version: "3.6.0"
 description: Software engineering delegation, integration, and evidence for the requested deliverable.
 
 controller:
@@ -121,7 +121,7 @@ verification:
   independent_when:
     - explicitly_requested
     - consequential_security_data_loss_or_migration_risk
-    - materially_uncertain_acceptance
+    - required_by_project_or_scheduled_in_accepted_plan
   independent_checks_derive_from: accepted_behavior_and_material_risk
   unavailable_required_independence: disclose_limitation
   verifier_preserves_candidate: true
